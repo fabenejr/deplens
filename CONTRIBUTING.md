@@ -1,0 +1,36 @@
+# Contributing to deplens
+
+Thanks for helping! deplens is early (milestone M0). Read the [design](docs/design.md) and the [ADRs](docs/adr/README.md) before larger changes.
+
+## Prerequisites
+
+- **Go** (version in `go.mod`)
+- **A C compiler**, because the scanner uses tree-sitter through cgo ([ADR-0011](docs/adr/0011-go-backend-typescript-ui.md)):
+  - macOS: `xcode-select --install`
+  - Linux: `gcc` (e.g. `apt install build-essential`)
+  - Windows: MinGW-w64, e.g. `winget install BrechtSanders.WinLibs.POSIX.UCRT`, then add its `mingw64\bin` to `PATH`
+- `CGO_ENABLED=1` (default when a C compiler is found)
+
+## Everyday commands
+
+```sh
+go test -race ./...           # tests
+go vet ./...                  # static checks
+golangci-lint run             # lint (CI runs it too)
+go build -o bin/ ./cmd/deplens
+./bin/deplens scan path/to/a/js-project
+```
+
+## Architecture rules
+
+- `internal/model` is the domain; it imports nothing from deplens.
+- Formats and external systems (lockfiles, package-manager CLIs, LLM providers, changelog sources) are adapters behind interfaces declared by their consumer.
+- `cmd/` only wires; `internal/cli` only parses flags and renders.
+- Everything except AI must be deterministic and covered by tests. Prefer table-driven tests and real-world fixtures.
+- Significant decisions get an ADR (`docs/adr/template.md`).
+
+## Pull requests
+
+- One topic per PR; describe what and why.
+- CI must pass on Linux, macOS and Windows.
+- Conventional commit messages are appreciated (`feat:`, `fix:`, `docs:`, `chore:`).

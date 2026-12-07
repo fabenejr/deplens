@@ -1,0 +1,42 @@
+package scanner
+
+import "strings"
+
+// PackageName returns the npm package name addressed by a module specifier.
+//
+//	"lodash/merge"        -> "lodash", true
+//	"@scope/pkg/sub/path" -> "@scope/pkg", true
+//	"./local", "/abs"     -> "", false
+//	"node:fs", "fs"       -> "", false (Node.js built-ins)
+//	"https://..."         -> "", false
+func PackageName(spec string) (string, bool) {
+	if spec == "" || strings.HasPrefix(spec, ".") || strings.HasPrefix(spec, "/") ||
+		strings.HasPrefix(spec, "#") || strings.Contains(spec, ":") || strings.HasPrefix(spec, `\`) {
+		return "", false
+	}
+	parts := strings.SplitN(spec, "/", 3)
+	name := parts[0]
+	if strings.HasPrefix(name, "@") {
+		if len(parts) < 2 || parts[1] == "" || name == "@" {
+			return "", false
+		}
+		name = parts[0] + "/" + parts[1]
+	} else if builtins[name] {
+		return "", false
+	}
+	return name, true
+}
+
+// builtins lists Node.js core modules importable without the "node:" prefix.
+var builtins = map[string]bool{
+	"assert": true, "async_hooks": true, "buffer": true, "child_process": true,
+	"cluster": true, "console": true, "constants": true, "crypto": true,
+	"dgram": true, "diagnostics_channel": true, "dns": true, "domain": true,
+	"events": true, "fs": true, "http": true, "http2": true, "https": true,
+	"inspector": true, "module": true, "net": true, "os": true, "path": true,
+	"perf_hooks": true, "process": true, "punycode": true, "querystring": true,
+	"readline": true, "repl": true, "stream": true, "string_decoder": true,
+	"sys": true, "timers": true, "tls": true, "trace_events": true, "tty": true,
+	"url": true, "util": true, "v8": true, "vm": true, "wasi": true,
+	"worker_threads": true, "zlib": true,
+}
