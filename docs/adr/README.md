@@ -16,5 +16,6 @@ We record significant decisions as ADRs ([Michael Nygard's format](https://cogni
 | [0010](0010-simulate-with-package-manager.md) | Simulate changes with the package manager's lockfile-only mode | Accepted |
 | [0011](0011-go-backend-typescript-ui.md) | Go backend, TypeScript UI, tree-sitter scanner | Accepted |
 | [0012](0012-incremental-milestones.md) | Ship in independently releasable milestones | Accepted |
+| [0013](0013-package-instances-as-graph-nodes.md) | Package instances as graph nodes | Accepted |
 
 New ADR: copy [`template.md`](template.md) to the next number.

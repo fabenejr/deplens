@@ -11,13 +11,15 @@ See [ADR-0012](adr/0012-incremental-milestones.md) for the rationale.
 - [x] CI green on ubuntu, macos and windows runners (cgo)
 - [x] Decision: keep tree-sitter (ADR-0011 stands; no fallback needed)
 
-## M1 — Core + headless CLI  ← next
-- [ ] `internal/model` domain types
-- [ ] pnpm lockfile adapter (v9 format) → normalized graph
-- [ ] `deplens why <pkg>`, `drift`, `dupes`, `peers` with `--json`
-- [ ] Real-world lockfile fixtures; compare with `pnpm why`
+## M1 — Core + headless CLI  ✅ done
+- [x] `internal/model` domain types; package instances as nodes ([ADR-0013](adr/0013-package-instances-as-graph-nodes.md))
+- [x] pnpm lockfile adapter (format 9.x: pnpm 9, 10) → normalized graph: catalogs, `workspace:` links, npm aliases, optional deps, resolved peers, deprecations
+- [x] `deplens why <pkg>[@version]`, `drift`, `dupes`, `peers` with `-json` and `-check` (exit 1 for CI)
+- [x] Real pnpm 10 fixture; `peers` matches pnpm's own warnings exactly
+- [x] Validated against `pnpm why` on a 3k-line real lockfile: direct dependents identical for 15/15 packages; queries run in ~35 ms
+- [ ] Larger committed real-world fixtures (open-source monorepos) — carried over to M2
 
-## M2 — Web UI
+## M2 — Web UI  ← next
 - [ ] Local server (loopback, session token) + `go:embed` assets
 - [ ] Go → TypeScript type generation
 - [ ] Problems dashboard, focus mode, edge filters

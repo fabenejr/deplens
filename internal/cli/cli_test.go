@@ -58,3 +58,55 @@ func TestRunScan(t *testing.T) {
 		t.Errorf("unexpected JSON results: %+v", results)
 	}
 }
+
+const fixtureDir = "../lockfile/pnpm/testdata/workspace"
+
+func TestRunDepCommands(t *testing.T) {
+	tests := []struct {
+		name     string
+		args     []string
+		wantCode int
+		wantOut  string
+	}{
+		{"why, flags after positional", []string{"why", "clsx", "-dir", fixtureDir}, 0, "@fixture/web → @fixture/ui [prod] → clsx@2.1.1 [prod]"},
+		{"why alias", []string{"why", "-dir", fixtureDir, "string-width"}, 0, "string-width-cjs (alias of string-width@4.2.3) [prod]"},
+		{"why scoped with version", []string{"why", "-dir", fixtureDir, "@testing-library/react-hooks@8.0.1"}, 0, "@fixture/web → @testing-library/react-hooks@8.0.1 [dev]"},
+		{"why not installed", []string{"why", "-dir", fixtureDir, "left-pad"}, 1, ""},
+		{"drift", []string{"drift", "-dir", fixtureDir}, 0, "zod  (3.23.8 ≠ 3.24.1)"},
+		{"drift -check fails", []string{"drift", "-check", "-dir", fixtureDir}, 1, "1 package(s) with drift"},
+		{"dupes", []string{"dupes", "-dir", fixtureDir}, 0, "3 duplicated package(s)"},
+		{"peers -check fails", []string{"peers", "-dir", fixtureDir, "-check"}, 1, "INVALID @testing-library/react-hooks@8.0.1: needs react ^16.9.0 || ^17.0.0, found 19.1.0"},
+		{"no lockfile", []string{"drift", "-dir", t.TempDir()}, 1, ""},
+		{"why without package", []string{"why", "-dir", fixtureDir}, 2, ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			code, stdout, stderr := run(tt.args...)
+			if code != tt.wantCode {
+				t.Fatalf("code = %d, want %d\nstdout: %s\nstderr: %s", code, tt.wantCode, stdout, stderr)
+			}
+			if !strings.Contains(stdout, tt.wantOut) {
+				t.Errorf("stdout missing %q:\n%s", tt.wantOut, stdout)
+			}
+		})
+	}
+}
+
+func TestRunDepCommandsJSON(t *testing.T) {
+	code, stdout, _ := run("peers", "-json", "-dir", fixtureDir)
+	if code != 0 {
+		t.Fatalf("code = %d", code)
+	}
+	var issues []map[string]any
+	if err := json.Unmarshal([]byte(stdout), &issues); err != nil || len(issues) != 2 {
+		t.Fatalf("peers JSON: err=%v len=%d\n%s", err, len(issues), stdout)
+	}
+	code, stdout, _ = run("why", "-json", "-dir", fixtureDir, "react")
+	var why struct {
+		Targets []map[string]any `json:"targets"`
+		Paths   []map[string]any `json:"paths"`
+	}
+	if code != 0 || json.Unmarshal([]byte(stdout), &why) != nil || len(why.Targets) != 1 || len(why.Paths) == 0 {
+		t.Errorf("why JSON: code=%d\n%s", code, stdout)
+	}
+}

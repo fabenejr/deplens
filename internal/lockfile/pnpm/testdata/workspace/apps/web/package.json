@@ -1,0 +1,14 @@
+{
+  "name": "@fixture/web",
+  "private": true,
+  "dependencies": {
+    "@fixture/ui": "workspace:*",
+    "next": "15.3.0",
+    "react": "catalog:",
+    "react-dom": "catalog:",
+    "zod": "3.23.8"
+  },
+  "devDependencies": {
+    "@testing-library/react-hooks": "8.0.1"
+  }
+}

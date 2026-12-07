@@ -8,10 +8,6 @@ import (
 	"flag"
 	"fmt"
 	"io"
-	"sort"
-	"strings"
-
-	"github.com/fabenejr/deplens/internal/scanner"
 )
 
 // Version is set at build time via -ldflags "-X .../internal/cli.Version=...".
@@ -23,108 +19,88 @@ Usage:
   deplens <command> [flags]
 
 Commands:
-  scan [dir]   (experimental, M0) list packages imported by source files
-  version      print the version
+  why <pkg>[@version]  show every chain that pulls a package into the tree
+  drift                packages used by several workspaces at different versions
+  dupes                packages installed at several versions or peer variants
+  peers                peer dependencies that are missing or out of range
+  scan [dir]           (experimental) packages and symbols imported by source files
+  version              print the version
 
-Run 'deplens <command> -h' for command flags.
+Common flags:
+  -dir string   repository root containing the lockfile (default ".")
+  -json         machine-readable output
+  -check        exit with status 1 when problems are found (drift, dupes, peers)
+
+Run 'deplens <command> -h' for all flags of a command.
 `
+
+// exit codes
+const (
+	exitOK       = 0
+	exitProblems = 1 // -check found problems, or a runtime error
+	exitUsage    = 2
+)
 
 // Run executes the CLI and returns the process exit code.
 func Run(args []string, stdout, stderr io.Writer) int {
 	if len(args) == 0 {
 		fmt.Fprint(stderr, usage)
-		return 2
+		return exitUsage
 	}
-	switch args[0] {
+	cmd, rest := args[0], args[1:]
+	switch cmd {
 	case "version", "--version", "-v":
 		fmt.Fprintln(stdout, Version)
-		return 0
-	case "scan":
-		return runScan(args[1:], stdout, stderr)
+		return exitOK
 	case "help", "-h", "--help":
 		fmt.Fprint(stdout, usage)
-		return 0
+		return exitOK
+	case "scan":
+		return runScan(rest, stdout, stderr)
+	case "why":
+		return runWhy(rest, stdout, stderr)
+	case "drift":
+		return runDrift(rest, stdout, stderr)
+	case "dupes":
+		return runDupes(rest, stdout, stderr)
+	case "peers":
+		return runPeers(rest, stdout, stderr)
 	default:
-		fmt.Fprintf(stderr, "deplens: unknown command %q\n\n%s", args[0], usage)
-		return 2
+		fmt.Fprintf(stderr, "deplens: unknown command %q\n\n%s", cmd, usage)
+		return exitUsage
 	}
 }
 
-func runScan(args []string, stdout, stderr io.Writer) int {
-	fs := flag.NewFlagSet("scan", flag.ContinueOnError)
-	fs.SetOutput(stderr)
-	asJSON := fs.Bool("json", false, "print per-file results as JSON")
-	if err := fs.Parse(args); err != nil {
-		if errors.Is(err, flag.ErrHelp) {
-			return 0
+// parseFlags parses fs, allowing flags before or after positional arguments
+// ("why react -json" and "why -json react"), and maps -h and parse errors to
+// an exit code. Positionals are available through fs.Args().
+func parseFlags(fs *flag.FlagSet, args []string) (code int, ok bool) {
+	var positional []string
+	for {
+		if err := fs.Parse(args); err != nil {
+			if errors.Is(err, flag.ErrHelp) {
+				return exitOK, false
+			}
+			return exitUsage, false
 		}
-		return 2
-	}
-	dir := "."
-	if fs.NArg() > 0 {
-		dir = fs.Arg(0)
-	}
-
-	s := scanner.New()
-	defer s.Close()
-	results, err := s.ScanDir(dir)
-	if err != nil {
-		fmt.Fprintf(stderr, "deplens: some files could not be scanned:\n%v\n", err)
-	}
-
-	if *asJSON {
-		enc := json.NewEncoder(stdout)
-		enc.SetIndent("", "  ")
-		if err := enc.Encode(results); err != nil {
-			fmt.Fprintf(stderr, "deplens: %v\n", err)
-			return 1
+		rest := fs.Args()
+		if len(rest) == 0 {
+			break
 		}
-		return 0
+		if rest[0] == "--" {
+			positional = append(positional, rest[1:]...)
+			break
+		}
+		positional = append(positional, rest[0])
+		args = rest[1:]
 	}
-	printSummary(stdout, results)
-	return 0
+	// Re-parse with only positionals left so fs.Args() returns them.
+	_ = fs.Parse(append([]string{"--"}, positional...))
+	return 0, true
 }
 
-// printSummary prints one line per npm package: files using it and symbols used.
-func printSummary(w io.Writer, results []scanner.FileResult) {
-	type usage struct {
-		files   map[string]bool
-		symbols map[string]bool
-	}
-	pkgs := map[string]*usage{}
-	for _, f := range results {
-		for _, imp := range f.Imports {
-			if imp.Package == "" {
-				continue
-			}
-			u := pkgs[imp.Package]
-			if u == nil {
-				u = &usage{files: map[string]bool{}, symbols: map[string]bool{}}
-				pkgs[imp.Package] = u
-			}
-			u.files[f.Path] = true
-			for _, s := range imp.Symbols {
-				u.symbols[s] = true
-			}
-		}
-	}
-	names := make([]string, 0, len(pkgs))
-	for n := range pkgs {
-		names = append(names, n)
-	}
-	sort.Strings(names)
-	for _, n := range names {
-		u := pkgs[n]
-		fmt.Fprintf(w, "%s\t%d file(s)\t%s\n", n, len(u.files), strings.Join(sortedKeys(u.symbols), ", "))
-	}
-	fmt.Fprintf(w, "\n%d package(s) referenced in %d file(s)\n", len(names), len(results))
-}
-
-func sortedKeys(m map[string]bool) []string {
-	keys := make([]string, 0, len(m))
-	for k := range m {
-		keys = append(keys, k)
-	}
-	sort.Strings(keys)
-	return keys
+func writeJSON(w io.Writer, v any) error {
+	enc := json.NewEncoder(w)
+	enc.SetIndent("", "  ")
+	return enc.Encode(v)
 }
