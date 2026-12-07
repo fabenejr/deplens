@@ -1,6 +1,7 @@
 package scanner
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -162,7 +163,7 @@ func TestLangFor(t *testing.T) {
 			t.Errorf("LangFor(%q) = %v, %v; want %v", path, got, err, want)
 		}
 	}
-	if _, err := LangFor("a.css"); err != ErrUnsupported {
+	if _, err := LangFor("a.css"); !errors.Is(err, ErrUnsupported) {
 		t.Errorf("LangFor(a.css) err = %v; want ErrUnsupported", err)
 	}
 }

@@ -19,6 +19,7 @@ import (
 // Kind describes how a module is referenced.
 type Kind string
 
+// Kinds of module reference.
 const (
 	KindESM      Kind = "esm"      // import ... from 'x' / import 'x'
 	KindReexport Kind = "reexport" // export ... from 'x'
@@ -52,6 +53,7 @@ type Import struct {
 // Lang is a grammar supported by the scanner.
 type Lang int
 
+// Supported grammars.
 const (
 	LangJavaScript Lang = iota // .js .jsx .mjs .cjs
 	LangTypeScript             // .ts .mts .cts

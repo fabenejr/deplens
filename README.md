@@ -2,7 +2,7 @@
 
 **See, explain and safely change the dependencies of your Node.js monorepo.**
 
-> ⚠️ Early stage — milestone **M0** (scanner spike). Nothing to install yet. See the [roadmap](docs/roadmap.md).
+> ⚠️ Early stage — milestone **M0** (scanner spike) done, **M1** next. Nothing to install yet. See the [roadmap](docs/roadmap.md).
 
 In a monorepo it is hard to tell whether a package is a direct, dev, peer or transitive dependency, *why* it is in the tree, where your code uses it, and what breaks if you update, remove or replace it. deplens answers those questions locally:
 
@@ -17,7 +17,7 @@ Runs as a single local binary (`npx deplens`) with a web UI; nothing leaves your
 
 | Milestone | Scope | State |
 |---|---|---|
-| M0 | tree-sitter import/symbol scanner spike | 🚧 in progress |
+| M0 | tree-sitter import/symbol scanner spike | ✅ done |
 | M1 | pnpm lockfile + headless CLI (`why`, `drift`, `dupes`, `peers`) | planned |
 | M2 | Web UI: dashboard + focus mode | planned |
 | M3 | Code references in the graph + npm lockfile | planned |

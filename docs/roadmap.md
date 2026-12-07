@@ -2,16 +2,16 @@
 
 See [ADR-0012](adr/0012-incremental-milestones.md) for the rationale.
 
-## M0 — Spike: tree-sitter + cgo  ← current
+## M0 — Spike: tree-sitter + cgo  ✅ done
 - [x] `internal/scanner` extracts imports and symbols from `.ts/.tsx/.js/.jsx/.mjs/.cjs`
 - [x] Covers ESM, type-only, namespace, default, re-exports, CommonJS `require` (incl. destructuring), dynamic `import()`
 - [x] Experimental `deplens scan <dir>` command
 - [x] Skips `node_modules`, build output and nested git checkouts/worktrees
 - [x] Validated locally on Windows: ~1.5k files in ~3 s on a real pnpm monorepo (sequential)
-- [ ] CI green on ubuntu, macos and windows runners (cgo)
-- [ ] Decision recorded: keep tree-sitter or fall back to TS subprocess
+- [x] CI green on ubuntu, macos and windows runners (cgo)
+- [x] Decision: keep tree-sitter (ADR-0011 stands; no fallback needed)
 
-## M1 — Core + headless CLI
+## M1 — Core + headless CLI  ← next
 - [ ] `internal/model` domain types
 - [ ] pnpm lockfile adapter (v9 format) → normalized graph
 - [ ] `deplens why <pkg>`, `drift`, `dupes`, `peers` with `--json`
