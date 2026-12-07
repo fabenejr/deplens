@@ -103,7 +103,7 @@ internal/lockfile/      Adapter interface + pnpm/, npm/ implementations
 internal/graph/         queries: why, drift, duplicates, peers
 internal/scanner/       tree-sitter import/symbol extraction (parallel, .gitignore-aware)
 internal/refs/          imports resolved against the graph; undeclared imports
-internal/planner/       simulate (--lockfile-only in temp copy), diff, apply, rollback
+internal/planner/       ops on manifests/catalog, simulate (--lockfile-only in temp copy), impact set, apply on a git branch
 internal/ai/            Provider interface, gemini/, changelog sources, cache
 internal/server/        HTTP API + embedded web assets
 web/                    React + Vite + TypeScript UI (generated API types)

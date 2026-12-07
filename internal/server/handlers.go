@@ -93,7 +93,8 @@ func buildIndex(g *model.Graph, code *refs.Index) *index {
 }
 
 func (s *Server) overview(w http.ResponseWriter, _ *http.Request) {
-	g := s.graph
+	st := s.cur()
+	g := st.graph
 	ov := Overview{Manager: g.Manager, LockfileVersion: g.LockfileVersion, Root: s.root}
 	packages := map[string]bool{}
 	for _, n := range g.Nodes() {
@@ -108,41 +109,47 @@ func (s *Server) overview(w http.ResponseWriter, _ *http.Request) {
 	ov.Counts.Workspaces = len(ov.Workspaces)
 	ov.Counts.Packages = len(packages)
 	ov.Counts.Edges = len(g.Edges())
-	ov.Counts.Drift = len(s.idx.drift)
-	ov.Counts.Duplicates = len(s.idx.dupes)
-	ov.Counts.Peers = len(s.idx.peers)
-	ov.Counts.Deprecated = len(s.idx.deprecated)
-	ov.Counts.Undeclared = len(s.idx.undeclared)
-	if s.refs != nil {
+	ov.Counts.Drift = len(st.idx.drift)
+	ov.Counts.Duplicates = len(st.idx.dupes)
+	ov.Counts.Peers = len(st.idx.peers)
+	ov.Counts.Deprecated = len(st.idx.deprecated)
+	ov.Counts.Undeclared = len(st.idx.undeclared)
+	if st.refs != nil {
 		ov.CodeScanned = true
-		ov.Counts.SourceFiles = s.refs.Files
+		ov.Counts.SourceFiles = st.refs.Files
 	}
 	writeJSON(w, ov)
 }
 
 func (s *Server) drift(w http.ResponseWriter, _ *http.Request) {
-	writeJSON(w, nonNil(s.idx.drift))
+	st := s.cur()
+	writeJSON(w, nonNil(st.idx.drift))
 }
 
 func (s *Server) duplicates(w http.ResponseWriter, _ *http.Request) {
-	writeJSON(w, nonNil(s.idx.dupes))
+	st := s.cur()
+	writeJSON(w, nonNil(st.idx.dupes))
 }
 
 func (s *Server) peers(w http.ResponseWriter, _ *http.Request) {
-	writeJSON(w, nonNil(s.idx.peers))
+	st := s.cur()
+	writeJSON(w, nonNil(st.idx.peers))
 }
 
 func (s *Server) deprecated(w http.ResponseWriter, _ *http.Request) {
-	writeJSON(w, nonNil(s.idx.deprecated))
+	st := s.cur()
+	writeJSON(w, nonNil(st.idx.deprecated))
 }
 
 func (s *Server) undeclared(w http.ResponseWriter, _ *http.Request) {
-	writeJSON(w, nonNil(s.idx.undeclared))
+	st := s.cur()
+	writeJSON(w, nonNil(st.idx.undeclared))
 }
 
 // search matches package names by substring, ranked: exact name, prefix,
 // prefix of a scoped name's second part, then anywhere.
 func (s *Server) search(w http.ResponseWriter, r *http.Request) {
+	st := s.cur()
 	q := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("q")))
 	if len(q) > maxQueryLen {
 		writeError(w, http.StatusBadRequest, "query too long")
@@ -153,7 +160,7 @@ func (s *Server) search(w http.ResponseWriter, r *http.Request) {
 		score int
 	}
 	var matches []scored
-	for _, name := range s.idx.names {
+	for _, name := range st.idx.names {
 		lower := strings.ToLower(name)
 		_, bare, scoped := strings.Cut(lower, "/")
 		switch {
@@ -173,33 +180,34 @@ func (s *Server) search(w http.ResponseWriter, r *http.Request) {
 	}
 	hits := make([]SearchHit, len(matches))
 	for i, m := range matches {
-		hits[i] = s.hit(m.name)
+		hits[i] = st.hit(m.name)
 	}
 	writeJSON(w, hits)
 }
 
-func (s *Server) hit(name string) SearchHit {
+func (st *state) hit(name string) SearchHit {
 	set := map[string]bool{}
-	for _, n := range s.idx.byName[name] {
+	for _, n := range st.idx.byName[name] {
 		set[n.Version] = true
 	}
-	return SearchHit{Name: name, Versions: sortedVersions(set), Instances: len(s.idx.byName[name]), Direct: s.idx.direct[name]}
+	return SearchHit{Name: name, Versions: sortedVersions(set), Instances: len(st.idx.byName[name]), Direct: st.idx.direct[name]}
 }
 
 // pkg returns everything the focus mode needs about one package.
 func (s *Server) pkg(w http.ResponseWriter, r *http.Request) {
+	st := s.cur()
 	name := r.URL.Query().Get("name")
 	version := r.URL.Query().Get("version")
 	if name == "" || len(name) > maxQueryLen {
 		writeError(w, http.StatusBadRequest, "name is required")
 		return
 	}
-	all := s.idx.byName[name]
+	all := st.idx.byName[name]
 	if len(all) == 0 {
 		writeError(w, http.StatusNotFound, name+" is not installed")
 		return
 	}
-	g := s.graph
+	g := st.graph
 	d := PackageDetail{Name: name, Version: version, Nodes: map[string]NodeRef{}}
 	versions := map[string]bool{}
 	var instances []*model.Node
@@ -255,8 +263,8 @@ func (s *Server) pkg(w http.ResponseWriter, r *http.Request) {
 		}
 		d.Chains = append(d.Chains, c)
 	}
-	if s.refs != nil {
-		d.Usage = s.usage(d.Instances)
+	if st.refs != nil {
+		d.Usage = st.usage(d.Instances)
 	}
 	d.Dependents = nonNil(d.Dependents)
 	d.Dependencies = nonNil(d.Dependencies)
@@ -265,8 +273,8 @@ func (s *Server) pkg(w http.ResponseWriter, r *http.Request) {
 }
 
 // usage lists the code references to the given instances.
-func (s *Server) usage(instances []string) *Usage {
-	found := s.refs.To(instances...)
+func (st *state) usage(instances []string) *Usage {
+	found := st.refs.To(instances...)
 	u := &Usage{Symbols: []SymbolUse{}, References: []CodeRef{}}
 	files := map[string]bool{}
 	for _, r := range found {
@@ -280,13 +288,24 @@ func (s *Server) usage(instances []string) *Usage {
 		found, u.Truncated = found[:maxReferences], true
 	}
 	for _, r := range found {
-		u.References = append(u.References, CodeRef{
-			File: r.File, Line: r.Line, Workspace: s.graph.Node(r.Workspace).Label(),
-			Version: s.graph.Node(r.Target).Version, Specifier: r.Specifier, Kind: r.Kind,
-			Symbols: nonNil(r.Symbols), TypeOnly: r.TypeOnly, ViaRoot: r.ViaRoot,
-		})
+		u.References = append(u.References, codeRef(st.graph, r))
 	}
 	return u
+}
+
+// codeRef maps a reference; Version is empty when the import is undeclared.
+func codeRef(g *model.Graph, r model.Reference) CodeRef {
+	c := CodeRef{
+		File: r.File, Line: r.Line, Workspace: r.Workspace, Specifier: r.Specifier, Kind: r.Kind,
+		Symbols: nonNil(r.Symbols), TypeOnly: r.TypeOnly, ViaRoot: r.ViaRoot,
+	}
+	if n := g.Node(r.Workspace); n != nil {
+		c.Workspace = n.Label()
+	}
+	if n := g.Node(r.Target); n != nil {
+		c.Version = n.Version
+	}
+	return c
 }
 
 func nodeRef(n *model.Node) NodeRef {

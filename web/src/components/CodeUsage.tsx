@@ -9,7 +9,7 @@ const KIND_NOTE: Record<CodeRef['kind'], string | null> = {
 }
 
 /** A path that may break after each "/" but never inside a name. */
-function FilePath({ path }: { path: string }) {
+export function FilePath({ path }: { path: string }) {
   const parts = path.split('/')
   return parts.map((p, i) => (
     <Fragment key={i}>

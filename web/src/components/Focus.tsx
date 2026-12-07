@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useApi } from '../api/client'
 import type { EdgeRef, NodeRef, PackageDetail } from '../api/types'
 import { ChainGraph } from './ChainGraph'
+import { ChangePanel } from './Change'
 import { CodeUsage } from './CodeUsage'
 import { KINDS, KindFilter, KindMark, type Kind } from './kinds'
 import { Link } from './Link'
@@ -50,6 +51,8 @@ export function Focus({ name, version }: { name: string; version?: string }) {
           </p>
         )}
       </header>
+
+      <ChangePanel detail={d} />
 
       <section className="chains" aria-labelledby="chains-title">
         <div className="chains-bar">

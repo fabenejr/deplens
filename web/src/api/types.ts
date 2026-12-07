@@ -227,3 +227,123 @@ export interface PackageDetail {
 export interface APIError {
   error: string;
 }
+/**
+ * PlanRequest is the body of POST /api/plans: one change to simulate.
+ */
+export interface PlanRequest {
+  kind: 'update' | 'remove' | 'replace' | 'align' | 'catalog';
+  package: string;
+  /**
+   * Spec is the new range. Empty means: the latest version (update,
+   * replace) or the newest range in use (align, catalog).
+   */
+  spec?: string;
+  /**
+   * With is the replacement package (replace).
+   */
+  with?: string;
+  /**
+   * Workspaces limits the change to these workspace paths.
+   */
+  workspaces?: string[];
+}
+/**
+ * DiffLine is one line of a file diff. Op "~" stands for skipped
+ * unchanged lines; Text says how many.
+ */
+export interface DiffLine {
+  op: '=' | '+' | '-' | '~';
+  text: string;
+  old?: number /* int */;
+  new?: number /* int */;
+}
+/**
+ * PlanFile is a file the plan writes.
+ */
+export interface PlanFile {
+  path: string;
+  lockfile: boolean;
+  added: number /* int */;
+  removed: number /* int */;
+  /**
+   * Diff is empty for the generated lockfile.
+   */
+  diff: DiffLine[];
+}
+/**
+ * VersionChange is a package whose installed versions change.
+ */
+export interface VersionChange {
+  name: string;
+  before: string[];
+  after: string[];
+}
+/**
+ * DirectChange is a workspace's direct dependency that changes. Before*
+ * is empty for an added dependency, After* for a removed one.
+ */
+export interface DirectChange {
+  workspace: string;
+  package: string;
+  kind: 'prod' | 'dev' | 'optional' | 'peer';
+  beforeSpec?: string;
+  beforeVersion?: string;
+  afterSpec?: string;
+  afterVersion?: string;
+}
+/**
+ * PlanProblem is a health finding the plan introduces or fixes.
+ */
+export interface PlanProblem {
+  kind: 'drift' | 'duplicate' | 'peer' | 'deprecated' | 'undeclared';
+  subject: string;
+  detail: string;
+}
+/**
+ * CodeImpact is the code of one workspace that imports a changing package.
+ */
+export interface CodeImpact {
+  package: string;
+  workspace: string;
+  files: number /* int */;
+  symbols: SymbolUse[];
+  references: CodeRef[];
+  truncated: boolean;
+  /**
+   * Breaks is true when the import no longer resolves after the plan.
+   */
+  breaks: boolean;
+}
+/**
+ * Plan is returned by POST /api/plans and GET /api/plans/{id}.
+ */
+export interface Plan {
+  id: string;
+  title: string;
+  manager: string;
+  request: PlanRequest;
+  files: PlanFile[];
+  versions: VersionChange[];
+  direct: DirectChange[];
+  introduced: PlanProblem[];
+  fixed: PlanProblem[];
+  code: CodeImpact[];
+  codeScanned: boolean;
+  /**
+   * Applied is set once the plan was committed.
+   */
+  applied?: ApplyResult;
+}
+/**
+ * ApplyResult is returned by POST /api/plans/{id}/apply.
+ */
+export interface ApplyResult {
+  branch: string;
+  base: string;
+  commit: string;
+  files: string[];
+  /**
+   * Next is the install command to run; deplens never runs it.
+   */
+  next: string;
+}

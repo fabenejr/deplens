@@ -29,18 +29,38 @@ export class ApiError extends Error {
   }
 }
 
-export async function api<T>(path: string, params: Record<string, string | undefined> = {}): Promise<T> {
-  const query = new URLSearchParams()
-  for (const [k, v] of Object.entries(params)) if (v) query.set(k, v)
-  const qs = query.toString()
-  const res = await fetch(`/api/${path}${qs ? `?${qs}` : ''}`, {
-    headers: { Authorization: `Bearer ${sessionStorage.getItem(SESSION_SLOT) ?? ''}` },
-  })
+function authHeader(): string {
+  return `Bearer ${sessionStorage.getItem(SESSION_SLOT) ?? ''}`
+}
+
+async function read<T>(res: Response): Promise<T> {
   if (!res.ok) {
     const body = (await res.json().catch(() => null)) as APIError | null
     throw new ApiError(res.status, body?.error ?? `Request failed with status ${res.status}`)
   }
   return (await res.json()) as T
+}
+
+export async function api<T>(path: string, params: Record<string, string | undefined> = {}): Promise<T> {
+  const query = new URLSearchParams()
+  for (const [k, v] of Object.entries(params)) if (v) query.set(k, v)
+  const qs = query.toString()
+  return read<T>(await fetch(`/api/${path}${qs ? `?${qs}` : ''}`, { headers: { Authorization: authHeader() } }))
+}
+
+/** POSTs JSON. The server also checks the browser-set Origin header (ADR-0014). */
+export async function apiPost<T>(path: string, body: unknown): Promise<T> {
+  const res = await fetch(`/api/${path}`, {
+    method: 'POST',
+    headers: { Authorization: authHeader(), 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  })
+  return read<T>(res)
+}
+
+/** Wraps fetch failures (server stopped) in an ApiError. */
+export function asApiError(e: unknown): ApiError {
+  return e instanceof ApiError ? e : new ApiError(0, 'deplens is not responding. Is the deplens command still running?')
 }
 
 export type Loadable<T> = { status: 'loading' } | { status: 'error'; error: ApiError } | { status: 'ready'; data: T }
@@ -54,8 +74,7 @@ export function useApi<T>(path: string, params: Record<string, string | undefine
     api<T>(path, params)
       .then((data) => live && setState({ key, value: { status: 'ready', data } }))
       .catch((e: unknown) => {
-        const error = e instanceof ApiError ? e : new ApiError(0, 'deplens is not responding. Is the deplens command still running?')
-        if (live) setState({ key, value: { status: 'error', error } })
+        if (live) setState({ key, value: { status: 'error', error: asApiError(e) } })
       })
     return () => {
       live = false

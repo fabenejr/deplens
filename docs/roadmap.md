@@ -35,12 +35,19 @@ See [ADR-0012](adr/0012-incremental-milestones.md) for the rationale.
 - [ ] Larger committed real-world fixtures — carried over to M4
 - [ ] Unused declared dependencies — needs layer 3 heuristics (configs, scripts) to avoid noise
 
-## M4 — Planner  ← next
-- [ ] Simulation via `--lockfile-only` in a temp copy
-- [ ] Impact set (lockfile diff, peers, `.d.ts` API diff)
-- [ ] Apply on a branch with rollback; align drift; move to catalog
+## M4 — Planner  ✅ done
+- [x] Operations: update, remove, replace, align, move to the pnpm catalog, with a workspace filter ([ADR-0016](adr/0016-planning-and-applying-changes.md))
+- [x] Format-preserving edits of `package.json` and `pnpm-workspace.yaml` (key order, indentation, CRLF, comments)
+- [x] Simulation with `pnpm`/`npm` in lockfile-only mode in a temporary copy, scripts off; verified against the registry for both managers
+- [x] Impact set: file diffs, version changes, direct changes, problems introduced/fixed, code that imports what changes, imports that will break
+- [x] Apply on a new git branch with your hooks; refuses dirty trees and stale plans; full rollback on failure; no install runs
+- [x] `deplens plan <op> ... [-apply]`; UI: change panel in focus mode, Align / Move to catalog on drift rows, plan page with Commit button
+- [ ] `.d.ts` API diff — moved to M5 (needs tarballs)
+- [ ] Named catalogs, `overrides`/`resolutions`
+- [ ] Larger committed real-world fixtures — carried over
 
-## M5 — AI
+## M5 — AI  ← next
 - [ ] `ai.Provider` + Gemini adapter (BYOK)
 - [ ] Changelog sources (npm tarball, GitHub Releases) + cache
+- [ ] `.d.ts` API diff between versions (from tarballs), shown in plans
 - [ ] Cited impact reports in focus mode

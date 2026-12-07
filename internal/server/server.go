@@ -15,6 +15,7 @@ import (
 	"net"
 	"net/http"
 	"strings"
+	"sync/atomic"
 
 	"github.com/fabenejr/deplens/internal/model"
 	"github.com/fabenejr/deplens/internal/refs"
@@ -22,13 +23,26 @@ import (
 
 // Server serves the API and the embedded UI.
 type Server struct {
-	graph  *model.Graph
 	root   string
 	token  string
 	assets fs.FS
-	idx    *index
+	state  atomic.Pointer[state]
+	plans  *planStore // nil until EnablePlanning
+}
+
+// state is what the read endpoints serve. It is replaced as a whole when an
+// applied plan changes the repository, so a request never sees a mix.
+type state struct {
+	graph *model.Graph
+	idx   *index
 	// refs is nil when the code was not scanned.
 	refs *refs.Index
+}
+
+func (s *Server) cur() *state { return s.state.Load() }
+
+func (s *Server) setState(g *model.Graph, code *refs.Index) {
+	s.state.Store(&state{graph: g, idx: buildIndex(g, code), refs: code})
 }
 
 // New returns a server for g and the code references in code (nil when the
@@ -39,7 +53,9 @@ func New(g *model.Graph, code *refs.Index, root string, assets fs.FS) (*Server, 
 	if err != nil {
 		return nil, err
 	}
-	return &Server{graph: g, root: root, token: token, assets: assets, idx: buildIndex(g, code), refs: code}, nil
+	s := &Server{root: root, token: token, assets: assets}
+	s.setState(g, code)
+	return s, nil
 }
 
 // Token is the bearer token the UI must send. It is handed to the browser in
@@ -57,6 +73,9 @@ func (s *Server) Handler() http.Handler {
 	api.HandleFunc("GET /api/undeclared", s.undeclared)
 	api.HandleFunc("GET /api/search", s.search)
 	api.HandleFunc("GET /api/package", s.pkg)
+	api.HandleFunc("POST /api/plans", requireWrite(s.createPlan))
+	api.HandleFunc("GET /api/plans/{id}", s.getPlan)
+	api.HandleFunc("POST /api/plans/{id}/apply", requireWrite(s.applyPlan))
 	api.HandleFunc("GET /api/", func(w http.ResponseWriter, _ *http.Request) {
 		writeError(w, http.StatusNotFound, "unknown endpoint")
 	})

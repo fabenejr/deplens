@@ -21,7 +21,7 @@ Runs as a single local binary (`npx deplens`) with a web UI; nothing leaves your
 | M1 | pnpm lockfile + headless CLI (`why`, `drift`, `dupes`, `peers`) | ✅ done |
 | M2 | Web UI: dashboard + focus mode | ✅ done |
 | M3 | Code references in the graph + npm lockfile | ✅ done |
-| M4 | Planner: simulate, apply, align, catalogs | planned |
+| M4 | Planner: simulate, apply, align, catalogs | ✅ done |
 | M5 | AI impact reports (Gemini first, pluggable) | planned |
 
 ## Try it (build from source)
@@ -41,7 +41,13 @@ go build -o bin/ ./cmd/deplens                # CLI only, no Node needed
 ./bin/deplens refs zod -dir path/to/repo      # every file and line that imports zod, and which symbols
 ./bin/deplens undeclared -dir path/to/repo    # imports of packages the workspace never declared
 ./bin/deplens scan path/to/repo               # raw imports of every source file (no lockfile needed)
+
+./bin/deplens plan align zod -dir path/to/repo         # preview: diffs, version changes, problems fixed/introduced, code impact
+./bin/deplens plan update next -dir path/to/repo       # no range: ^latest from the registry
+./bin/deplens plan remove lodash -apply -dir path/to/repo  # commit it on a new branch deplens/remove-lodash-…
 ```
+
+`plan` resolves the change with your package manager (`--lockfile-only`, scripts off) in a temporary copy, so nothing in the repository changes until you apply. Applying needs a clean git tree, creates a new branch and commits the manifests and the lockfile with your hooks. It never runs `install`: do that yourself afterwards ([ADR-0016](docs/adr/0016-planning-and-applying-changes.md)). The same flow is in the UI: open a package and use "Change it", or Align a drifting package from the dashboard.
 
 The UI binds to `127.0.0.1` only and is protected by a per-run token in the printed URL ([ADR-0014](docs/adr/0014-local-server-security-and-embedded-ui.md)).
 

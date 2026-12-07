@@ -3,6 +3,7 @@ import type { Overview as OverviewData } from './api/types'
 import { Focus } from './components/Focus'
 import { Link } from './components/Link'
 import { Overview } from './components/Overview'
+import { PlanView } from './components/PlanView'
 import { Search } from './components/Search'
 import { ErrorNote, Loading } from './components/Status'
 import { useRoute } from './route'
@@ -49,7 +50,13 @@ export function App() {
         {overview.status === 'loading' && <Loading />}
         {overview.status === 'error' && <ErrorNote error={overview.error} />}
         {overview.status === 'ready' &&
-          (route.view === 'package' ? <Focus key={route.name + (route.version ?? '')} name={route.name} version={route.version} /> : <Overview overview={overview.data} />)}
+          (route.view === 'package' ? (
+            <Focus key={route.name + (route.version ?? '')} name={route.name} version={route.version} />
+          ) : route.view === 'plan' ? (
+            <PlanView key={route.id} id={route.id} />
+          ) : (
+            <Overview overview={overview.data} />
+          ))}
       </main>
     </div>
   )

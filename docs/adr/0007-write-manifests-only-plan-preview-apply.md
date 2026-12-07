@@ -1,6 +1,6 @@
 # 0007. Write manifests only, through plan → preview → apply
 
-- Status: Accepted
+- Status: Accepted, amended by [0016](0016-planning-and-applying-changes.md) (apply commits the simulated lockfile and does not run install)
 - Date: 2026-12-07
 
 ## Context

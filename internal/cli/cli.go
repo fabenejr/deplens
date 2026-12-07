@@ -27,6 +27,8 @@ Commands:
   peers                peer dependencies that are missing or out of range
   refs <pkg>[@version] every file and line that imports a package, and which symbols
   undeclared           imports of packages the workspace does not declare
+  plan <op> <pkg> ...  simulate update, remove, replace, align or catalog and show the impact
+                       (-apply commits it on a new git branch; see 'deplens plan -h')
   scan [dir]           raw imports of every source file (no lockfile needed)
   version              print the version
 
@@ -78,6 +80,8 @@ func Run(args []string, stdout, stderr io.Writer) int {
 		return runRefs(rest, stdout, stderr)
 	case "undeclared":
 		return runUndeclared(rest, stdout, stderr)
+	case "plan":
+		return runPlan(rest, stdout, stderr)
 	default:
 		fmt.Fprintf(stderr, "deplens: unknown command %q\n\n%s", cmd, usage)
 		return exitUsage

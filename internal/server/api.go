@@ -187,3 +187,100 @@ type PackageDetail struct {
 type APIError struct {
 	Error string `json:"error"`
 }
+
+// PlanRequest is the body of POST /api/plans: one change to simulate.
+type PlanRequest struct {
+	Kind    string `json:"kind" tstype:"'update' | 'remove' | 'replace' | 'align' | 'catalog'"`
+	Package string `json:"package"`
+	// Spec is the new range. Empty means: the latest version (update,
+	// replace) or the newest range in use (align, catalog).
+	Spec string `json:"spec,omitempty"`
+	// With is the replacement package (replace).
+	With string `json:"with,omitempty"`
+	// Workspaces limits the change to these workspace paths.
+	Workspaces []string `json:"workspaces,omitempty"`
+}
+
+// DiffLine is one line of a file diff. Op "~" stands for skipped
+// unchanged lines; Text says how many.
+type DiffLine struct {
+	Op   string `json:"op" tstype:"'=' | '+' | '-' | '~'"`
+	Text string `json:"text"`
+	Old  int    `json:"old,omitempty"`
+	New  int    `json:"new,omitempty"`
+}
+
+// PlanFile is a file the plan writes.
+type PlanFile struct {
+	Path     string `json:"path"`
+	Lockfile bool   `json:"lockfile"`
+	Added    int    `json:"added"`
+	Removed  int    `json:"removed"`
+	// Diff is empty for the generated lockfile.
+	Diff []DiffLine `json:"diff"`
+}
+
+// VersionChange is a package whose installed versions change.
+type VersionChange struct {
+	Name   string   `json:"name"`
+	Before []string `json:"before"`
+	After  []string `json:"after"`
+}
+
+// DirectChange is a workspace's direct dependency that changes. Before*
+// is empty for an added dependency, After* for a removed one.
+type DirectChange struct {
+	Workspace     string `json:"workspace"`
+	Package       string `json:"package"`
+	Kind          string `json:"kind" tstype:"'prod' | 'dev' | 'optional' | 'peer'"`
+	BeforeSpec    string `json:"beforeSpec,omitempty"`
+	BeforeVersion string `json:"beforeVersion,omitempty"`
+	AfterSpec     string `json:"afterSpec,omitempty"`
+	AfterVersion  string `json:"afterVersion,omitempty"`
+}
+
+// PlanProblem is a health finding the plan introduces or fixes.
+type PlanProblem struct {
+	Kind    string `json:"kind" tstype:"'drift' | 'duplicate' | 'peer' | 'deprecated' | 'undeclared'"`
+	Subject string `json:"subject"`
+	Detail  string `json:"detail"`
+}
+
+// CodeImpact is the code of one workspace that imports a changing package.
+type CodeImpact struct {
+	Package    string      `json:"package"`
+	Workspace  string      `json:"workspace"`
+	Files      int         `json:"files"`
+	Symbols    []SymbolUse `json:"symbols"`
+	References []CodeRef   `json:"references"`
+	Truncated  bool        `json:"truncated"`
+	// Breaks is true when the import no longer resolves after the plan.
+	Breaks bool `json:"breaks"`
+}
+
+// Plan is returned by POST /api/plans and GET /api/plans/{id}.
+type Plan struct {
+	ID          string          `json:"id"`
+	Title       string          `json:"title"`
+	Manager     string          `json:"manager"`
+	Request     PlanRequest     `json:"request"`
+	Files       []PlanFile      `json:"files"`
+	Versions    []VersionChange `json:"versions"`
+	Direct      []DirectChange  `json:"direct"`
+	Introduced  []PlanProblem   `json:"introduced"`
+	Fixed       []PlanProblem   `json:"fixed"`
+	Code        []CodeImpact    `json:"code"`
+	CodeScanned bool            `json:"codeScanned"`
+	// Applied is set once the plan was committed.
+	Applied *ApplyResult `json:"applied,omitempty"`
+}
+
+// ApplyResult is returned by POST /api/plans/{id}/apply.
+type ApplyResult struct {
+	Branch string   `json:"branch"`
+	Base   string   `json:"base"`
+	Commit string   `json:"commit"`
+	Files  []string `json:"files"`
+	// Next is the install command to run; deplens never runs it.
+	Next string `json:"next"`
+}

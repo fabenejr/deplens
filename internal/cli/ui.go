@@ -16,7 +16,10 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/fabenejr/deplens/internal/lockfile"
+	"github.com/fabenejr/deplens/internal/model"
 	"github.com/fabenejr/deplens/internal/refs"
+	"github.com/fabenejr/deplens/internal/scanner"
 	"github.com/fabenejr/deplens/internal/server"
 	"github.com/fabenejr/deplens/internal/webui"
 )
@@ -45,9 +48,14 @@ func runUI(args []string, stdout, stderr io.Writer) int {
 		root = *dir
 	}
 	var code *refs.Index
+	var files []scanner.FileResult
 	if !*noCode {
 		start := time.Now()
-		code = loadRefs(root, g, stderr)
+		files = scanFiles(root, stderr)
+		if files == nil {
+			files = []scanner.FileResult{}
+		}
+		code = refs.Build(g, root, files)
 		fmt.Fprintf(stdout, "scanned %d source file(s) with imports in %s\n", code.Files, time.Since(start).Round(10*time.Millisecond))
 	}
 	srv, err := server.New(g, code, root, webui.FS())
@@ -55,6 +63,11 @@ func runUI(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "deplens: %v\n", err)
 		return exitProblems
 	}
+	// Plans run in a temporary copy; only the user's click applies one.
+	srv.EnablePlanning(server.PlanConfig{
+		Files: files,
+		Load:  func() (*model.Graph, error) { return lockfile.Load(root, adapters...) },
+	})
 
 	// Loopback only (ADR-0003).
 	ln, err := net.Listen("tcp", net.JoinHostPort("127.0.0.1", strconv.Itoa(*port)))

@@ -14,11 +14,16 @@ import (
 // loadRefs scans the source files under dir and resolves them against g.
 // Unreadable files are reported but do not fail the command.
 func loadRefs(dir string, g *model.Graph, stderr io.Writer) *refs.Index {
+	return refs.Build(g, dir, scanFiles(dir, stderr))
+}
+
+// scanFiles scans the source files under dir, reporting unreadable ones.
+func scanFiles(dir string, stderr io.Writer) []scanner.FileResult {
 	files, err := scanner.ScanDir(dir, scanner.Options{})
 	if err != nil {
 		fmt.Fprintf(stderr, "deplens: some files could not be scanned:\n%v\n", err)
 	}
-	return refs.Build(g, dir, files)
+	return files
 }
 
 // refsResult is the JSON shape of 'deplens refs'.

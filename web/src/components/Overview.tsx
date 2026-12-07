@@ -1,5 +1,6 @@
 import { useApi } from '../api/client'
 import type { DeprecatedItem, DriftItem, DuplicateItem, Overview as OverviewData, PeerIssue, UndeclaredItem } from '../api/types'
+import { Resolving, usePlanStart } from './Change'
 import { KindMark } from './kinds'
 import { Link, PackageLink } from './Link'
 import { ErrorNote, Loading } from './Status'
@@ -23,7 +24,7 @@ export function Overview({ overview }: { overview: OverviewData }) {
         <h1>{problems === 0 ? 'Nothing needs attention.' : <ProblemSentence counts={c} />}</h1>
       </header>
 
-      {c.drift > 0 && <DriftSection />}
+      {c.drift > 0 && <DriftSection manager={overview.manager} />}
       {c.peers > 0 && <PeersSection />}
       {c.undeclared > 0 && <UndeclaredSection />}
       {c.duplicates > 0 && <DuplicatesSection />}
@@ -66,10 +67,13 @@ function Section({ id, title, intro, children }: { id: string; title: string; in
   )
 }
 
-function DriftSection() {
+function DriftSection({ manager }: { manager: string }) {
   const res = useApi<DriftItem[]>('drift')
+  const { start, pending, error } = usePlanStart()
   return (
     <Section id="drift" title="Version drift" intro="Workspaces depend directly on different versions of the same package. Aligning them removes duplicates and surprises between apps.">
+      {pending && <Resolving what={pending} />}
+      {error && <ErrorNote error={error} />}
       {res.status === 'loading' && <Loading />}
       {res.status === 'error' && <ErrorNote error={res.error} />}
       {res.status === 'ready' && (
@@ -91,6 +95,16 @@ function DriftSection() {
                       <Link to={{ view: 'package', name: d.name }} className="pkg">
                         {d.name}
                       </Link>
+                      <span className="row-actions">
+                        <button type="button" className="quiet" disabled={pending !== null} onClick={() => void start({ kind: 'align', package: d.name }, `the alignment of ${d.name}`)}>
+                          Align
+                        </button>
+                        {manager === 'pnpm' && (
+                          <button type="button" className="quiet" disabled={pending !== null} onClick={() => void start({ kind: 'catalog', package: d.name }, `the move of ${d.name} to the catalog`)}>
+                            Move to catalog
+                          </button>
+                        )}
+                      </span>
                     </th>
                   )}
                   <td>
