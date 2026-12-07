@@ -1,6 +1,6 @@
 # Contributing to deplens
 
-Thanks for helping! deplens is early (milestone M0). Read the [design](docs/design.md) and the [ADRs](docs/adr/README.md) before larger changes.
+Thanks for helping! deplens is early (see the [roadmap](docs/roadmap.md)). Read the [design](docs/design.md) and the [ADRs](docs/adr/README.md) before larger changes.
 
 ## Prerequisites
 
@@ -10,6 +10,7 @@ Thanks for helping! deplens is early (milestone M0). Read the [design](docs/desi
   - Linux: `gcc` (e.g. `apt install build-essential`)
   - Windows: MinGW-w64, e.g. `winget install BrechtSanders.WinLibs.POSIX.UCRT`, then add its `mingw64\bin` to `PATH`
 - `CGO_ENABLED=1` (default when a C compiler is found)
+- For the web UI only: **Node 22+** (pnpm runs through `npx`, pinned in `web/package.json`)
 
 ## Everyday commands
 
@@ -19,7 +20,20 @@ go vet ./...                  # static checks
 golangci-lint run             # lint (CI runs it too)
 go build -o bin/ ./cmd/deplens
 ./bin/deplens scan path/to/a/js-project
+make ui                       # web UI + binary with the UI embedded
+make types                    # regenerate web/src/api/types.ts after changing internal/server/api.go
 ```
+
+### Working on the web UI
+
+Run the API and the Vite dev server side by side; Vite proxies `/api` to the Go server:
+
+```sh
+./bin/deplens ui -port 4000 -no-open -dir path/to/repo        # prints a URL with #token=…
+cd web && DEPLENS_API=http://127.0.0.1:4000 npx pnpm dev
+```
+
+Open `http://localhost:5173/#token=<token from the first command>`. Never hand-write API types: change the Go structs and run `make types`.
 
 ## Architecture rules
 

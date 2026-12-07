@@ -1,5 +1,5 @@
 # web
 
-React + Vite + TypeScript UI, embedded into the `deplens` binary with `go:embed`.
+React + Vite + TypeScript UI, embedded into the `deplens` binary with `go:embed` (build tag `embedui`, see [ADR-0014](../docs/adr/0014-local-server-security-and-embedded-ui.md)). `pnpm build` writes to `../internal/webui/dist`.
 
-Starts in **M2** (see [roadmap](../docs/roadmap.md)). API types will be generated from the Go structs in `internal/` — never hand-written ([ADR-0011](../docs/adr/0011-go-backend-typescript-ui.md)).
+`src/api/types.ts` is generated from `internal/server/api.go` by `make types`; do not edit it by hand. See [CONTRIBUTING](../CONTRIBUTING.md#working-on-the-web-ui) for the dev loop.

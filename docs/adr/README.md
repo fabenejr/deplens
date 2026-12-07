@@ -17,5 +17,6 @@ We record significant decisions as ADRs ([Michael Nygard's format](https://cogni
 | [0011](0011-go-backend-typescript-ui.md) | Go backend, TypeScript UI, tree-sitter scanner | Accepted |
 | [0012](0012-incremental-milestones.md) | Ship in independently releasable milestones | Accepted |
 | [0013](0013-package-instances-as-graph-nodes.md) | Package instances as graph nodes | Accepted |
+| [0014](0014-local-server-security-and-embedded-ui.md) | Local server security and embedded UI | Accepted |
 
 New ADR: copy [`template.md`](template.md) to the next number.

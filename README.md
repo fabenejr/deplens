@@ -19,7 +19,7 @@ Runs as a single local binary (`npx deplens`) with a web UI; nothing leaves your
 |---|---|---|
 | M0 | tree-sitter import/symbol scanner spike | ✅ done |
 | M1 | pnpm lockfile + headless CLI (`why`, `drift`, `dupes`, `peers`) | ✅ done |
-| M2 | Web UI: dashboard + focus mode | planned |
+| M2 | Web UI: dashboard + focus mode | ✅ done |
 | M3 | Code references in the graph + npm lockfile | planned |
 | M4 | Planner: simulate, apply, align, catalogs | planned |
 | M5 | AI impact reports (Gemini first, pluggable) | planned |
@@ -29,7 +29,10 @@ Runs as a single local binary (`npx deplens`) with a web UI; nothing leaves your
 Requires Go and a C compiler (see [CONTRIBUTING](CONTRIBUTING.md)). Works on pnpm workspaces (`pnpm-lock.yaml` 9.x, pnpm 9+).
 
 ```sh
-go build -o bin/ ./cmd/deplens
+make ui                                       # builds the web UI (Node 22+) and the binary with it embedded
+./bin/deplens -dir path/to/repo               # opens the UI: problems first, then click any package
+
+go build -o bin/ ./cmd/deplens                # CLI only, no Node needed
 
 ./bin/deplens why react -dir path/to/repo     # every chain that pulls react in, typed prod/dev/peer/optional
 ./bin/deplens drift -dir path/to/repo         # same package, different versions across workspaces
@@ -37,6 +40,8 @@ go build -o bin/ ./cmd/deplens
 ./bin/deplens peers -dir path/to/repo         # peer dependencies missing or out of range
 ./bin/deplens scan path/to/repo               # (experimental) packages and symbols your code imports
 ```
+
+The UI binds to `127.0.0.1` only and is protected by a per-run token in the printed URL ([ADR-0014](docs/adr/0014-local-server-security-and-embedded-ui.md)).
 
 Every command accepts `-json`. `drift`, `dupes` and `peers` accept `-check`, which exits with status 1 when problems are found — handy in CI:
 

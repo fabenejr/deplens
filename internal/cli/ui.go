@@ -1,0 +1,108 @@
+package cli
+
+import (
+	"context"
+	"errors"
+	"flag"
+	"fmt"
+	"io"
+	"net"
+	"net/http"
+	"os"
+	"os/exec"
+	"os/signal"
+	"path/filepath"
+	"runtime"
+	"strconv"
+	"time"
+
+	"github.com/fabenejr/deplens/internal/server"
+	"github.com/fabenejr/deplens/internal/webui"
+)
+
+func runUI(args []string, stdout, stderr io.Writer) int {
+	fs := flag.NewFlagSet("ui", flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	dir := fs.String("dir", ".", "repository root containing the lockfile")
+	port := fs.Int("port", 0, "port to listen on (0 picks a free one)")
+	noOpen := fs.Bool("no-open", false, "do not open the browser")
+	if code, ok := parseFlags(fs, args); !ok {
+		return code
+	}
+	if *port < 0 || *port > 65535 {
+		fmt.Fprintln(stderr, "deplens: -port must be between 0 and 65535")
+		return exitUsage
+	}
+
+	g, ok := loadGraph(*dir, stderr)
+	if !ok {
+		return exitProblems
+	}
+	root, err := filepath.Abs(*dir)
+	if err != nil {
+		root = *dir
+	}
+	srv, err := server.New(g, root, webui.FS())
+	if err != nil {
+		fmt.Fprintf(stderr, "deplens: %v\n", err)
+		return exitProblems
+	}
+
+	// Loopback only (ADR-0003).
+	ln, err := net.Listen("tcp", net.JoinHostPort("127.0.0.1", strconv.Itoa(*port)))
+	if err != nil {
+		fmt.Fprintf(stderr, "deplens: %v\n", err)
+		return exitProblems
+	}
+	url := fmt.Sprintf("http://%s/#token=%s", ln.Addr().String(), srv.Token())
+	httpSrv := &http.Server{
+		Handler:           srv.Handler(),
+		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       10 * time.Second,
+		WriteTimeout:      30 * time.Second,
+		IdleTimeout:       60 * time.Second,
+	}
+
+	fmt.Fprintf(stdout, "deplens is serving %s (%s, %d nodes)\n", root, g.Manager, len(g.Nodes()))
+	if !webui.Embedded {
+		fmt.Fprintln(stdout, "note: built without the web UI (see CONTRIBUTING); only a placeholder page is served")
+	}
+	fmt.Fprintf(stdout, "open: %s\npress Ctrl+C to stop\n", url)
+	if !*noOpen {
+		if err := openBrowser(url); err != nil {
+			fmt.Fprintf(stderr, "deplens: could not open the browser (%v); open the URL above\n", err)
+		}
+	}
+
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	defer stop()
+	errc := make(chan error, 1)
+	go func() { errc <- httpSrv.Serve(ln) }()
+	select {
+	case err := <-errc:
+		if !errors.Is(err, http.ErrServerClosed) {
+			fmt.Fprintf(stderr, "deplens: %v\n", err)
+			return exitProblems
+		}
+	case <-ctx.Done():
+		shutdownCtx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+		defer cancel()
+		_ = httpSrv.Shutdown(shutdownCtx)
+	}
+	return exitOK
+}
+
+// openBrowser opens url with the platform's default handler. The URL is built
+// by deplens itself (loopback address + hex token), never from user input.
+func openBrowser(url string) error {
+	var cmd *exec.Cmd
+	switch runtime.GOOS {
+	case "windows":
+		cmd = exec.Command("rundll32", "url.dll,FileProtocolHandler", url)
+	case "darwin":
+		cmd = exec.Command("open", url)
+	default:
+		cmd = exec.Command("xdg-open", url)
+	}
+	return cmd.Start()
+}

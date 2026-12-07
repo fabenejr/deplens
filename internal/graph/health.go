@@ -89,7 +89,7 @@ func Duplicates(g *model.Graph) []DuplicateItem {
 		if !dup {
 			continue
 		}
-		sort.Slice(vc, func(i, j int) bool { return compareVersions(vc[i].Version, vc[j].Version) < 0 })
+		sort.Slice(vc, func(i, j int) bool { return CompareVersions(vc[i].Version, vc[j].Version) < 0 })
 		items = append(items, DuplicateItem{Name: name, Versions: vc})
 	}
 	sort.Slice(items, func(i, j int) bool {
@@ -223,13 +223,13 @@ func distinct[T any](items []T, key func(T) string) []string {
 	for k := range set {
 		out = append(out, k)
 	}
-	sort.Slice(out, func(i, j int) bool { return compareVersions(out[i], out[j]) < 0 })
+	sort.Slice(out, func(i, j int) bool { return CompareVersions(out[i], out[j]) < 0 })
 	return out
 }
 
-// compareVersions orders semver versions semantically and anything else
+// CompareVersions orders semver versions semantically and anything else
 // lexically after them.
-func compareVersions(a, b string) int {
+func CompareVersions(a, b string) int {
 	va, errA := semver.NewVersion(a)
 	vb, errB := semver.NewVersion(b)
 	switch {

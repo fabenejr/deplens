@@ -1,0 +1,7 @@
+# Generates the web UI's API types from the Go response structs (ADR-0011).
+# Run: make types   (CI fails if the output is stale)
+packages:
+  - path: "github.com/fabenejr/deplens/internal/server"
+    output_path: "web/src/api/types.ts"
+    include_files:
+      - "api.go"

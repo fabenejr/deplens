@@ -19,12 +19,14 @@ See [ADR-0012](adr/0012-incremental-milestones.md) for the rationale.
 - [x] Validated against `pnpm why` on a 3k-line real lockfile: direct dependents identical for 15/15 packages; queries run in ~35 ms
 - [ ] Larger committed real-world fixtures (open-source monorepos) — carried over to M2
 
-## M2 — Web UI  ← next
-- [ ] Local server (loopback, session token) + `go:embed` assets
-- [ ] Go → TypeScript type generation
-- [ ] Problems dashboard, focus mode, edge filters
+## M2 — Web UI  ✅ done
+- [x] Local server: loopback only, per-run session token, Host check, strict CSP ([ADR-0014](adr/0014-local-server-security-and-embedded-ui.md))
+- [x] UI embedded with `go:embed` behind the `embedui` build tag; Go-only builds serve a placeholder
+- [x] Go → TypeScript type generation (tygo), checked in CI
+- [x] Problems dashboard (drift, broken peers, duplicates, deprecated) and focus mode (chains graph, dependents, dependencies, peers, edge-kind filters)
+- [ ] Larger committed real-world fixtures — carried over to M3
 
-## M3 — Code references + npm
+## M3 — Code references + npm  ← next
 - [ ] Scanner wired into the graph (files + symbols per workspace)
 - [ ] `tsconfig` paths / workspace aliases
 - [ ] Respect `.gitignore`; parallel scanning (one parser per worker)

@@ -18,8 +18,11 @@ func run(args ...string) (code int, stdout, stderr string) {
 }
 
 func TestRunUsageAndUnknown(t *testing.T) {
-	if code, _, stderr := run(); code != 2 || !strings.Contains(stderr, "Usage:") {
-		t.Errorf("no args: code=%d stderr=%q", code, stderr)
+	if code, stdout, _ := run("help"); code != 0 || !strings.Contains(stdout, "Usage:") {
+		t.Errorf("help: code=%d stdout=%q", code, stdout)
+	}
+	if code, _, stderr := run("-dir", t.TempDir()); code != 1 || !strings.Contains(stderr, "no supported lockfile") {
+		t.Errorf("flags only should run ui: code=%d stderr=%q", code, stderr)
 	}
 	if code, _, stderr := run("nope"); code != 2 || !strings.Contains(stderr, `unknown command "nope"`) {
 		t.Errorf("unknown: code=%d stderr=%q", code, stderr)

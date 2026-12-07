@@ -48,3 +48,38 @@ jobs:
       - uses: golangci/golangci-lint-action@v9
         with:
           version: v2.15.0
+
+  web:
+    runs-on: ubuntu-latest
+    env:
+      CGO_ENABLED: "1"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: web/package.json
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+      - name: API types are up to date
+        run: |
+          make types
+          git diff --exit-code -- web/src/api/types.ts
+      - name: Typecheck and build UI
+        run: make build-ui
+      - name: Build with embedded UI
+        run: go build -tags embedui -o bin/ ./cmd/deplens
+      - name: Smoke test
+        run: |
+          ./bin/deplens ui -no-open -port 4317 -dir internal/lockfile/pnpm/testdata/workspace > ui.log 2>&1 &
+          for i in $(seq 1 20); do grep -q '#token=' ui.log && break; sleep 0.5; done
+          url=$(grep -o 'http://[^ ]*#token=[0-9a-f]*' ui.log)
+          token=${url##*#token=}
+          curl -fsS http://127.0.0.1:4317/ | grep -q '<div id="root">'
+          curl -fsS -H "Authorization: Bearer $token" http://127.0.0.1:4317/api/overview | grep -q '"manager":"pnpm"'
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:4317/api/overview)" = 401

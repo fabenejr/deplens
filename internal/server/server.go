@@ -1,0 +1,143 @@
+// Package server exposes a model.Graph to the local web UI over HTTP.
+//
+// Security model (ADR-0003): the server listens on loopback only, every API
+// request must carry a random per-session bearer token, and the Host header
+// must be a loopback name so a malicious web page cannot reach the API through
+// DNS rebinding. There is no CORS: browsers block cross-origin reads.
+package server
+
+import (
+	"crypto/rand"
+	"crypto/subtle"
+	"encoding/hex"
+	"encoding/json"
+	"io/fs"
+	"net"
+	"net/http"
+	"strings"
+
+	"github.com/fabenejr/deplens/internal/model"
+)
+
+// Server serves the API and the embedded UI.
+type Server struct {
+	graph  *model.Graph
+	root   string
+	token  string
+	assets fs.FS
+	idx    *index
+}
+
+// New returns a server for g. root is the repository root shown in the UI;
+// assets is the built web UI (index.html at its root).
+func New(g *model.Graph, root string, assets fs.FS) (*Server, error) {
+	token, err := newToken()
+	if err != nil {
+		return nil, err
+	}
+	return &Server{graph: g, root: root, token: token, assets: assets, idx: buildIndex(g)}, nil
+}
+
+// Token is the bearer token the UI must send. It is handed to the browser in
+// the URL fragment, which is never sent to servers or written to logs.
+func (s *Server) Token() string { return s.token }
+
+// Handler returns the HTTP handler with all security middleware applied.
+func (s *Server) Handler() http.Handler {
+	api := http.NewServeMux()
+	api.HandleFunc("GET /api/overview", s.overview)
+	api.HandleFunc("GET /api/drift", s.drift)
+	api.HandleFunc("GET /api/duplicates", s.duplicates)
+	api.HandleFunc("GET /api/peers", s.peers)
+	api.HandleFunc("GET /api/deprecated", s.deprecated)
+	api.HandleFunc("GET /api/search", s.search)
+	api.HandleFunc("GET /api/package", s.pkg)
+	api.HandleFunc("GET /api/", func(w http.ResponseWriter, _ *http.Request) {
+		writeError(w, http.StatusNotFound, "unknown endpoint")
+	})
+
+	mux := http.NewServeMux()
+	mux.Handle("/api/", s.requireToken(api))
+	mux.Handle("/", s.static())
+	return securityHeaders(loopbackHostOnly(mux))
+}
+
+// static serves the UI; unknown paths fall back to index.html (SPA routing).
+func (s *Server) static() http.Handler {
+	files := http.FileServerFS(s.assets)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet && r.Method != http.MethodHead {
+			writeError(w, http.StatusMethodNotAllowed, "method not allowed")
+			return
+		}
+		name := strings.TrimPrefix(r.URL.Path, "/")
+		if name != "" {
+			if _, err := fs.Stat(s.assets, name); err != nil {
+				r = r.Clone(r.Context())
+				r.URL.Path = "/"
+			}
+		}
+		files.ServeHTTP(w, r)
+	})
+}
+
+func (s *Server) requireToken(next http.Handler) http.Handler {
+	want := []byte("Bearer " + s.token)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		got := []byte(r.Header.Get("Authorization"))
+		if subtle.ConstantTimeCompare(got, want) != 1 {
+			writeError(w, http.StatusUnauthorized, "missing or invalid session token; reopen the URL printed by deplens")
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+// loopbackHostOnly rejects requests whose Host is not a loopback name.
+func loopbackHostOnly(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		host := r.Host
+		if h, _, err := net.SplitHostPort(host); err == nil {
+			host = h
+		}
+		host = strings.Trim(host, "[]")
+		if host != "localhost" {
+			ip := net.ParseIP(host)
+			if ip == nil || !ip.IsLoopback() {
+				writeError(w, http.StatusForbidden, "deplens only answers on localhost")
+				return
+			}
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+func securityHeaders(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		h := w.Header()
+		h.Set("Content-Security-Policy", "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
+		h.Set("X-Content-Type-Options", "nosniff")
+		h.Set("Referrer-Policy", "no-referrer")
+		h.Set("Cache-Control", "no-store")
+		next.ServeHTTP(w, r)
+	})
+}
+
+func writeJSON(w http.ResponseWriter, v any) {
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	_ = json.NewEncoder(w).Encode(v)
+}
+
+func writeError(w http.ResponseWriter, status int, msg string) {
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(APIError{Error: msg})
+}
+
+func newToken() (string, error) {
+	b := make([]byte, 32)
+	if _, err := rand.Read(b); err != nil {
+		return "", err
+	}
+	return hex.EncodeToString(b), nil
+}

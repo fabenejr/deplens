@@ -8,6 +8,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"strings"
 )
 
 // Version is set at build time via -ldflags "-X .../internal/cli.Version=...".
@@ -16,9 +17,10 @@ var Version = "dev"
 const usage = `deplens — see, explain and manage your Node.js dependencies
 
 Usage:
-  deplens <command> [flags]
+  deplens [command] [flags]       (no command: same as 'deplens ui')
 
 Commands:
+  ui                   open the web UI (dashboard and focus mode) in the browser
   why <pkg>[@version]  show every chain that pulls a package into the tree
   drift                packages used by several workspaces at different versions
   dupes                packages installed at several versions or peer variants
@@ -41,11 +43,14 @@ const (
 	exitUsage    = 2
 )
 
+// globalFlags are handled by Run itself rather than by a command.
+var globalFlags = map[string]bool{"-h": true, "--help": true, "-v": true, "--version": true}
+
 // Run executes the CLI and returns the process exit code.
 func Run(args []string, stdout, stderr io.Writer) int {
-	if len(args) == 0 {
-		fmt.Fprint(stderr, usage)
-		return exitUsage
+	// No command, or flags only ("deplens -dir x"): open the UI.
+	if len(args) == 0 || (strings.HasPrefix(args[0], "-") && !globalFlags[args[0]]) {
+		return runUI(args, stdout, stderr)
 	}
 	cmd, rest := args[0], args[1:]
 	switch cmd {
@@ -55,6 +60,8 @@ func Run(args []string, stdout, stderr io.Writer) int {
 	case "help", "-h", "--help":
 		fmt.Fprint(stdout, usage)
 		return exitOK
+	case "ui":
+		return runUI(rest, stdout, stderr)
 	case "scan":
 		return runScan(rest, stdout, stderr)
 	case "why":
