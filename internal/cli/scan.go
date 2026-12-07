@@ -22,9 +22,7 @@ func runScan(args []string, stdout, stderr io.Writer) int {
 		dir = fs.Arg(0)
 	}
 
-	s := scanner.New()
-	defer s.Close()
-	results, err := s.ScanDir(dir)
+	results, err := scanner.ScanDir(dir, scanner.Options{})
 	if err != nil {
 		fmt.Fprintf(stderr, "deplens: some files could not be scanned:\n%v\n", err)
 	}

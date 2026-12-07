@@ -145,7 +145,7 @@ func Build(lf *File, nameOf func(importer string) string) (*model.Graph, error) 
 }
 
 // WorkspaceID is the node ID of a workspace (importer path).
-func WorkspaceID(importer string) string { return "ws:" + importer }
+func WorkspaceID(importer string) string { return model.WorkspaceID(importer) }
 
 type builder struct {
 	lf *File

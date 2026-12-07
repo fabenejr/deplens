@@ -20,13 +20,13 @@ Runs as a single local binary (`npx deplens`) with a web UI; nothing leaves your
 | M0 | tree-sitter import/symbol scanner spike | ✅ done |
 | M1 | pnpm lockfile + headless CLI (`why`, `drift`, `dupes`, `peers`) | ✅ done |
 | M2 | Web UI: dashboard + focus mode | ✅ done |
-| M3 | Code references in the graph + npm lockfile | planned |
+| M3 | Code references in the graph + npm lockfile | ✅ done |
 | M4 | Planner: simulate, apply, align, catalogs | planned |
 | M5 | AI impact reports (Gemini first, pluggable) | planned |
 
 ## Try it (build from source)
 
-Requires Go and a C compiler (see [CONTRIBUTING](CONTRIBUTING.md)). Works on pnpm workspaces (`pnpm-lock.yaml` 9.x, pnpm 9+).
+Requires Go and a C compiler (see [CONTRIBUTING](CONTRIBUTING.md)). Works on pnpm (`pnpm-lock.yaml` 9.x, pnpm 9+) and npm (`package-lock.json` v2/v3, npm 7+) projects, with or without workspaces.
 
 ```sh
 make ui                                       # builds the web UI (Node 22+) and the binary with it embedded
@@ -38,15 +38,17 @@ go build -o bin/ ./cmd/deplens                # CLI only, no Node needed
 ./bin/deplens drift -dir path/to/repo         # same package, different versions across workspaces
 ./bin/deplens dupes -dir path/to/repo         # packages installed more than once (versions or peer variants)
 ./bin/deplens peers -dir path/to/repo         # peer dependencies missing or out of range
-./bin/deplens scan path/to/repo               # (experimental) packages and symbols your code imports
+./bin/deplens refs zod -dir path/to/repo      # every file and line that imports zod, and which symbols
+./bin/deplens undeclared -dir path/to/repo    # imports of packages the workspace never declared
+./bin/deplens scan path/to/repo               # raw imports of every source file (no lockfile needed)
 ```
 
 The UI binds to `127.0.0.1` only and is protected by a per-run token in the printed URL ([ADR-0014](docs/adr/0014-local-server-security-and-embedded-ui.md)).
 
-Every command accepts `-json`. `drift`, `dupes` and `peers` accept `-check`, which exits with status 1 when problems are found — handy in CI:
+Every command accepts `-json`. `drift`, `dupes`, `peers` and `undeclared` accept `-check`, which exits with status 1 when problems are found — handy in CI:
 
 ```yaml
-- run: deplens drift -check && deplens peers -check
+- run: deplens drift -check && deplens peers -check && deplens undeclared -check
 ```
 
 Example:

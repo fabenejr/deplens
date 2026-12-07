@@ -1,0 +1,13 @@
+{
+  "name": "@fixture/ui",
+  "private": true,
+  "dependencies": {
+    "clsx": "2.1.1"
+  },
+  "peerDependencies": {
+    "react": "^18.0.0 || ^19.0.0"
+  },
+  "devDependencies": {
+    "react": "19.1.0"
+  }
+}

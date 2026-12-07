@@ -25,13 +25,15 @@ Commands:
   drift                packages used by several workspaces at different versions
   dupes                packages installed at several versions or peer variants
   peers                peer dependencies that are missing or out of range
-  scan [dir]           (experimental) packages and symbols imported by source files
+  refs <pkg>[@version] every file and line that imports a package, and which symbols
+  undeclared           imports of packages the workspace does not declare
+  scan [dir]           raw imports of every source file (no lockfile needed)
   version              print the version
 
 Common flags:
   -dir string   repository root containing the lockfile (default ".")
   -json         machine-readable output
-  -check        exit with status 1 when problems are found (drift, dupes, peers)
+  -check        exit with status 1 when problems are found (drift, dupes, peers, undeclared)
 
 Run 'deplens <command> -h' for all flags of a command.
 `
@@ -72,6 +74,10 @@ func Run(args []string, stdout, stderr io.Writer) int {
 		return runDupes(rest, stdout, stderr)
 	case "peers":
 		return runPeers(rest, stdout, stderr)
+	case "refs":
+		return runRefs(rest, stdout, stderr)
+	case "undeclared":
+		return runUndeclared(rest, stdout, stderr)
 	default:
 		fmt.Fprintf(stderr, "deplens: unknown command %q\n\n%s", cmd, usage)
 		return exitUsage

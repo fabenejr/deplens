@@ -8,12 +8,13 @@ import (
 
 	"github.com/fabenejr/deplens/internal/graph"
 	"github.com/fabenejr/deplens/internal/lockfile"
+	"github.com/fabenejr/deplens/internal/lockfile/npm"
 	"github.com/fabenejr/deplens/internal/lockfile/pnpm"
 	"github.com/fabenejr/deplens/internal/model"
 )
 
 // adapters lists the supported lockfile formats, in detection order.
-var adapters = []lockfile.Adapter{pnpm.Adapter{}}
+var adapters = []lockfile.Adapter{pnpm.Adapter{}, npm.Adapter{}}
 
 // depFlags are shared by the commands that read the lockfile.
 type depFlags struct {

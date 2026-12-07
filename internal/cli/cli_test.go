@@ -81,6 +81,13 @@ func TestRunDepCommands(t *testing.T) {
 		{"peers -check fails", []string{"peers", "-dir", fixtureDir, "-check"}, 1, "INVALID @testing-library/react-hooks@8.0.1: needs react ^16.9.0 || ^17.0.0, found 19.1.0"},
 		{"no lockfile", []string{"drift", "-dir", t.TempDir()}, 1, ""},
 		{"why without package", []string{"why", "-dir", fixtureDir}, 2, ""},
+		{"refs", []string{"refs", "react", "-dir", fixtureDir}, 0, "react: 3 import(s) in 2 file(s)"},
+		{"refs with version", []string{"refs", "-dir", fixtureDir, "zod@3.24.1"}, 0, "apps/api/src/server.js  (@fixture/api)"},
+		{"refs of a workspace", []string{"refs", "-dir", fixtureDir, "@fixture/ui"}, 0, "Button"},
+		{"refs not installed", []string{"refs", "-dir", fixtureDir, "left-pad"}, 1, ""},
+		{"undeclared", []string{"undeclared", "-dir", fixtureDir}, 0, "2 undeclared import(s)"},
+		{"undeclared -check fails", []string{"undeclared", "-check", "-dir", fixtureDir}, 1, "left-pad"},
+		{"npm lockfile", []string{"drift", "-dir", "../lockfile/npm/testdata/workspace"}, 0, "zod  (3.23.8 ≠ 3.24.1)"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

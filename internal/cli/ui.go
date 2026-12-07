@@ -16,6 +16,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/fabenejr/deplens/internal/refs"
 	"github.com/fabenejr/deplens/internal/server"
 	"github.com/fabenejr/deplens/internal/webui"
 )
@@ -26,6 +27,7 @@ func runUI(args []string, stdout, stderr io.Writer) int {
 	dir := fs.String("dir", ".", "repository root containing the lockfile")
 	port := fs.Int("port", 0, "port to listen on (0 picks a free one)")
 	noOpen := fs.Bool("no-open", false, "do not open the browser")
+	noCode := fs.Bool("no-code", false, "skip scanning source files for imports")
 	if code, ok := parseFlags(fs, args); !ok {
 		return code
 	}
@@ -42,7 +44,13 @@ func runUI(args []string, stdout, stderr io.Writer) int {
 	if err != nil {
 		root = *dir
 	}
-	srv, err := server.New(g, root, webui.FS())
+	var code *refs.Index
+	if !*noCode {
+		start := time.Now()
+		code = loadRefs(root, g, stderr)
+		fmt.Fprintf(stdout, "scanned %d source file(s) with imports in %s\n", code.Files, time.Since(start).Round(10*time.Millisecond))
+	}
+	srv, err := server.New(g, code, root, webui.FS())
 	if err != nil {
 		fmt.Fprintf(stderr, "deplens: %v\n", err)
 		return exitProblems

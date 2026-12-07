@@ -58,6 +58,11 @@ func (n *Node) Label() string {
 	return n.Name + "@" + n.Version
 }
 
+// WorkspaceID is the node ID of the workspace at path (relative to the
+// repository root, "." for the root). Every lockfile adapter uses it so
+// workspace IDs are stable across package managers.
+func WorkspaceID(path string) string { return "ws:" + path }
+
 // Edge is a dependency from one node to another.
 type Edge struct {
 	From string  `json:"from"`

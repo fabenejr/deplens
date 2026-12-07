@@ -1,5 +1,5 @@
 import { useApi } from '../api/client'
-import type { DeprecatedItem, DriftItem, DuplicateItem, Overview as OverviewData, PeerIssue } from '../api/types'
+import type { DeprecatedItem, DriftItem, DuplicateItem, Overview as OverviewData, PeerIssue, UndeclaredItem } from '../api/types'
 import { KindMark } from './kinds'
 import { Link, PackageLink } from './Link'
 import { ErrorNote, Loading } from './Status'
@@ -11,19 +11,21 @@ function plural(n: number, one: string, many: string) {
 /** The landing view answers "what is wrong?" before "what exists?" (ADR-0009). */
 export function Overview({ overview }: { overview: OverviewData }) {
   const c = overview.counts
-  const problems = c.drift + c.duplicates + c.peers + c.deprecated
+  const problems = c.drift + c.duplicates + c.peers + c.deprecated + c.undeclared
   return (
     <div className="overview">
       <header className="summary">
         <p className="summary-scope">
           {plural(c.workspaces, 'workspace', 'workspaces')} install {plural(c.packages, 'package', 'packages')}
-          {c.instances > c.packages ? ` (${c.instances} copies)` : ''} through {plural(c.edges, 'dependency', 'dependencies')}.
+          {c.instances > c.packages ? ` (${c.instances} copies)` : ''} through {plural(c.edges, 'dependency', 'dependencies')}
+          {overview.codeScanned ? `; ${plural(c.sourceFiles, 'source file imports', 'source files import')} them.` : '.'}
         </p>
         <h1>{problems === 0 ? 'Nothing needs attention.' : <ProblemSentence counts={c} />}</h1>
       </header>
 
       {c.drift > 0 && <DriftSection />}
       {c.peers > 0 && <PeersSection />}
+      {c.undeclared > 0 && <UndeclaredSection />}
       {c.duplicates > 0 && <DuplicatesSection />}
       {c.deprecated > 0 && <DeprecatedSection />}
     </div>
@@ -35,6 +37,7 @@ function ProblemSentence({ counts: c }: { counts: OverviewData['counts'] }) {
   const parts: { anchor: string; text: string; rest: string }[] = []
   if (c.drift) parts.push({ anchor: 'drift', text: `${c.drift} ${c.drift === 1 ? 'package drifts' : 'packages drift'}`, rest: ' across workspaces' })
   if (c.peers) parts.push({ anchor: 'peers', text: `${c.peers} peer ${c.peers === 1 ? 'requirement is' : 'requirements are'} broken`, rest: '' })
+  if (c.undeclared) parts.push({ anchor: 'undeclared', text: `${c.undeclared} ${c.undeclared === 1 ? 'package is' : 'packages are'} imported without being declared`, rest: '' })
   if (c.duplicates) parts.push({ anchor: 'duplicates', text: `${c.duplicates} ${c.duplicates === 1 ? 'package is' : 'packages are'} installed more than once`, rest: '' })
   if (c.deprecated) parts.push({ anchor: 'deprecated', text: `${c.deprecated} ${c.deprecated === 1 ? 'package is' : 'packages are'} deprecated`, rest: '' })
   return (
@@ -133,6 +136,49 @@ function PeersSection() {
                 </td>
                 <td className="mono bad">{p.kind === 'missing' ? 'missing' : p.found}</td>
                 <td>{p.dependents.join(', ')}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </Section>
+  )
+}
+
+function UndeclaredSection() {
+  const res = useApi<UndeclaredItem[]>('undeclared')
+  return (
+    <Section id="undeclared" title="Imported but not declared" intro="Code imports a package its workspace's package.json does not list. It works only while another package happens to bring it in, and breaks on a clean or stricter install.">
+      {res.status === 'loading' && <Loading />}
+      {res.status === 'error' && <ErrorNote error={res.error} />}
+      {res.status === 'ready' && (
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Workspace</th>
+              <th scope="col">Package</th>
+              <th scope="col">First import</th>
+              <th scope="col">Installed</th>
+            </tr>
+          </thead>
+          <tbody>
+            {res.data.map((u) => (
+              <tr key={u.workspace + u.package}>
+                <th scope="row">{u.workspace}</th>
+                <td>
+                  {u.installed ? (
+                    <Link to={{ view: 'package', name: u.package }} className="pkg">
+                      {u.package}
+                    </Link>
+                  ) : (
+                    <span className="pkg">{u.package}</span>
+                  )}
+                </td>
+                <td className="mono">
+                  {u.file}:{u.line}
+                  {u.files > 1 && <span className="muted"> and {plural(u.files - 1, 'other file', 'other files')}</span>}
+                </td>
+                <td className={u.installed ? '' : 'bad'}>{u.installed ? 'for another package; works only if hoisted' : 'no: the import fails'}</td>
               </tr>
             ))}
           </tbody>

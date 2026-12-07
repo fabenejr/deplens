@@ -17,6 +17,7 @@ import (
 	"strings"
 
 	"github.com/fabenejr/deplens/internal/model"
+	"github.com/fabenejr/deplens/internal/refs"
 )
 
 // Server serves the API and the embedded UI.
@@ -26,16 +27,19 @@ type Server struct {
 	token  string
 	assets fs.FS
 	idx    *index
+	// refs is nil when the code was not scanned.
+	refs *refs.Index
 }
 
-// New returns a server for g. root is the repository root shown in the UI;
-// assets is the built web UI (index.html at its root).
-func New(g *model.Graph, root string, assets fs.FS) (*Server, error) {
+// New returns a server for g and the code references in code (nil when the
+// code was not scanned). root is the repository root shown in the UI; assets
+// is the built web UI (index.html at its root).
+func New(g *model.Graph, code *refs.Index, root string, assets fs.FS) (*Server, error) {
 	token, err := newToken()
 	if err != nil {
 		return nil, err
 	}
-	return &Server{graph: g, root: root, token: token, assets: assets, idx: buildIndex(g)}, nil
+	return &Server{graph: g, root: root, token: token, assets: assets, idx: buildIndex(g, code), refs: code}, nil
 }
 
 // Token is the bearer token the UI must send. It is handed to the browser in
@@ -50,6 +54,7 @@ func (s *Server) Handler() http.Handler {
 	api.HandleFunc("GET /api/duplicates", s.duplicates)
 	api.HandleFunc("GET /api/peers", s.peers)
 	api.HandleFunc("GET /api/deprecated", s.deprecated)
+	api.HandleFunc("GET /api/undeclared", s.undeclared)
 	api.HandleFunc("GET /api/search", s.search)
 	api.HandleFunc("GET /api/package", s.pkg)
 	api.HandleFunc("GET /api/", func(w http.ResponseWriter, _ *http.Request) {

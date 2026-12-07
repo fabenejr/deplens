@@ -33,6 +33,10 @@ type Counts struct {
 	Duplicates int `json:"duplicates"`
 	Peers      int `json:"peers"`
 	Deprecated int `json:"deprecated"`
+	Undeclared int `json:"undeclared"`
+	// SourceFiles is the number of source files that import something; 0
+	// when the code was not scanned.
+	SourceFiles int `json:"sourceFiles"`
 }
 
 // WorkspaceSummary is one workspace and its direct dependency count.
@@ -48,6 +52,8 @@ type Overview struct {
 	Root            string             `json:"root"`
 	Workspaces      []WorkspaceSummary `json:"workspaces"`
 	Counts          Counts             `json:"counts"`
+	// CodeScanned is false when deplens ran with -no-code.
+	CodeScanned bool `json:"codeScanned"`
 }
 
 // DriftUsage is one workspace's direct use of a drifting package.
@@ -97,6 +103,19 @@ type DeprecatedItem struct {
 	Dependents []string `json:"dependents"`
 }
 
+// UndeclaredItem is returned in a list by GET /api/undeclared: a package a
+// workspace imports without declaring it.
+type UndeclaredItem struct {
+	Workspace string `json:"workspace"`
+	Package   string `json:"package"`
+	// Installed is true when the lockfile has it for another package, so the
+	// import works only if the package manager hoists it.
+	Installed bool   `json:"installed"`
+	Files     int    `json:"files"`
+	File      string `json:"file"`
+	Line      int    `json:"line"`
+}
+
 // SearchHit is returned in a list by GET /api/search?q=.
 type SearchHit struct {
 	Name      string   `json:"name"`
@@ -109,6 +128,37 @@ type SearchHit struct {
 type Chain struct {
 	Workspace string    `json:"workspace"`
 	Hops      []EdgeRef `json:"hops"`
+}
+
+// CodeRef is one import of the focused package in the repository's code.
+type CodeRef struct {
+	File      string `json:"file"`
+	Line      int    `json:"line"`
+	Workspace string `json:"workspace"`
+	// Version is the installed version the import resolves to.
+	Version   string   `json:"version"`
+	Specifier string   `json:"specifier"`
+	Kind      string   `json:"kind" tstype:"'esm' | 'reexport' | 'cjs' | 'dynamic'"`
+	Symbols   []string `json:"symbols"`
+	TypeOnly  bool     `json:"typeOnly,omitempty"`
+	// ViaRoot is true when only the repository root declares the package.
+	ViaRoot bool `json:"viaRoot,omitempty"`
+}
+
+// SymbolUse is how many files import one export of the package.
+type SymbolUse struct {
+	Name     string `json:"name"`
+	Files    int    `json:"files"`
+	TypeOnly bool   `json:"typeOnly,omitempty"`
+}
+
+// Usage is where the repository's code imports the focused package.
+type Usage struct {
+	Files      int         `json:"files"`
+	Symbols    []SymbolUse `json:"symbols"`
+	References []CodeRef   `json:"references"`
+	// Truncated is true when References was cut to the first maxReferences.
+	Truncated bool `json:"truncated"`
 }
 
 // PackageDetail is returned by GET /api/package?name=&version=.
@@ -127,6 +177,8 @@ type PackageDetail struct {
 	Dependencies []EdgeRef `json:"dependencies"`
 	Chains       []Chain   `json:"chains"`
 	Truncated    bool      `json:"truncated"`
+	// Usage is nil when the code was not scanned.
+	Usage *Usage `json:"usage,omitempty"`
 	// Nodes describes every node referenced above, by ID.
 	Nodes map[string]NodeRef `json:"nodes"`
 }

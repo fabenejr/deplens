@@ -9,6 +9,7 @@ import "strings"
 //	"./local", "/abs"     -> "", false
 //	"node:fs", "fs"       -> "", false (Node.js built-ins)
 //	"https://..."         -> "", false
+//	"~/x", "$lib/x"       -> "", false (bundler aliases)
 func PackageName(spec string) (string, bool) {
 	if spec == "" || strings.HasPrefix(spec, ".") || strings.HasPrefix(spec, "/") ||
 		strings.HasPrefix(spec, "#") || strings.Contains(spec, ":") || strings.HasPrefix(spec, `\`) {
@@ -24,7 +25,25 @@ func PackageName(spec string) (string, bool) {
 	} else if builtins[name] {
 		return "", false
 	}
+	if !validName(name) {
+		return "", false // bundler aliases such as "~/x" or "$lib/x"
+	}
 	return name, true
+}
+
+// validName checks the parts of an npm name start like npm requires: with a
+// letter or digit (scope included). It is deliberately loose otherwise, to
+// accept legacy names with uppercase letters.
+func validName(name string) bool {
+	for _, part := range strings.SplitN(strings.TrimPrefix(name, "@"), "/", 2) {
+		if part == "" {
+			return false
+		}
+		if !isAlnum(part[0]) {
+			return false
+		}
+	}
+	return true
 }
 
 // builtins lists Node.js core modules importable without the "node:" prefix.
@@ -39,4 +58,8 @@ var builtins = map[string]bool{
 	"sys": true, "timers": true, "tls": true, "trace_events": true, "tty": true,
 	"url": true, "util": true, "v8": true, "vm": true, "wasi": true,
 	"worker_threads": true, "zlib": true,
+}
+
+func isAlnum(c byte) bool {
+	return c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9'
 }

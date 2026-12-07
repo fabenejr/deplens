@@ -8,11 +8,15 @@ import (
 	"testing/fstest"
 
 	"github.com/fabenejr/deplens/internal/lockfile/pnpm"
+	"github.com/fabenejr/deplens/internal/refs"
+	"github.com/fabenejr/deplens/internal/scanner"
 )
+
+const fixture = "../lockfile/pnpm/testdata/workspace"
 
 func newTestServer(t *testing.T) *Server {
 	t.Helper()
-	g, err := pnpm.Adapter{}.Load("../lockfile/pnpm/testdata/workspace")
+	g, err := pnpm.Adapter{}.Load(fixture)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -20,7 +24,11 @@ func newTestServer(t *testing.T) *Server {
 		"index.html":    {Data: []byte("<html>ui</html>")},
 		"assets/app.js": {Data: []byte("console.log(1)")},
 	}
-	s, err := New(g, "/repo", assets)
+	files, err := scanner.ScanDir(fixture, scanner.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, err := New(g, refs.Build(g, fixture, files), "/repo", assets)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -102,6 +110,9 @@ func TestOverview(t *testing.T) {
 	if c.Workspaces != 4 || c.Drift != 1 || c.Duplicates != 3 || c.Peers != 2 || c.Deprecated < 1 || c.Packages == 0 || c.Instances < c.Packages {
 		t.Errorf("counts = %+v", c)
 	}
+	if !ov.CodeScanned || c.SourceFiles != 5 || c.Undeclared != 2 {
+		t.Errorf("code: scanned=%v files=%d undeclared=%d", ov.CodeScanned, c.SourceFiles, c.Undeclared)
+	}
 }
 
 func TestProblemLists(t *testing.T) {
@@ -123,6 +134,10 @@ func TestProblemLists(t *testing.T) {
 	}
 	if !found {
 		t.Errorf("deprecated = %+v", dep)
+	}
+	und, _ := get[[]UndeclaredItem](t, s, "/api/undeclared")
+	if len(und) != 2 || und[0] != (UndeclaredItem{Workspace: "@fixture/web", Package: "clsx", Installed: true, Files: 1, File: "apps/web/src/page.tsx", Line: 7}) {
+		t.Errorf("undeclared = %+v", und)
 	}
 }
 
@@ -157,6 +172,15 @@ func TestPackage(t *testing.T) {
 		if _, ok := d.Nodes[e.To]; !ok {
 			t.Errorf("node %s missing from nodes", e.To)
 		}
+	}
+
+	if d.Usage == nil || d.Usage.Files != 2 || len(d.Usage.References) != 3 || d.Usage.References[0].Workspace != "@fixture/web" || d.Usage.References[0].Version != "19.1.0" {
+		t.Errorf("usage = %+v", d.Usage)
+	}
+
+	zod, _ := get[PackageDetail](t, s, "/api/package?name=zod&version=3.24.1")
+	if zod.Usage == nil || len(zod.Usage.References) != 1 || zod.Usage.References[0].File != "apps/api/src/server.js" || zod.Usage.References[0].Kind != "cjs" {
+		t.Errorf("zod@3.24.1 usage = %+v", zod.Usage)
 	}
 
 	hooks, _ := get[PackageDetail](t, s, "/api/package?name=@testing-library/react-hooks")

@@ -101,7 +101,8 @@ cmd/deplens/            entrypoint (cli wiring only)
 internal/model/         domain types, no dependencies
 internal/lockfile/      Adapter interface + pnpm/, npm/ implementations
 internal/graph/         queries: why, drift, duplicates, peers
-internal/scanner/       tree-sitter import/symbol extraction
+internal/scanner/       tree-sitter import/symbol extraction (parallel, .gitignore-aware)
+internal/refs/          imports resolved against the graph; undeclared imports
 internal/planner/       simulate (--lockfile-only in temp copy), diff, apply, rollback
 internal/ai/            Provider interface, gemini/, changelog sources, cache
 internal/server/        HTTP API + embedded web assets

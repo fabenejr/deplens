@@ -498,6 +498,36 @@ tr.group-start > * {
   pointer-events: none;
 }
 
+.usage {
+  margin-top: 36px;
+}
+.usage .intro {
+  margin: 4px 0 10px;
+  color: var(--muted);
+}
+.symbols {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  margin: 0 0 14px;
+  padding: 0;
+  list-style: none;
+}
+.symbols .type-only .mono {
+  color: var(--muted);
+  font-style: italic;
+}
+.refs td {
+  overflow-wrap: anywhere;
+}
+.refs td.file {
+  overflow-wrap: normal;
+  width: 45%;
+}
+.refs th[scope='row'] {
+  width: 12rem;
+}
+
 .relations {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

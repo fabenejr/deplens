@@ -145,6 +145,11 @@ func TestPackageName(t *testing.T) {
 		"fs/promises":      "",
 		"https://esm.sh/x": "",
 		"@scope":           "",
+		"~/lib/x":          "",
+		"$lib/x":           "",
+		"@/x":              "",
+		"0xpkg":            "0xpkg",
+		"JSONStream":       "JSONStream",
 		"":                 "",
 	}
 	for in, want := range tests {
@@ -186,15 +191,42 @@ func TestScanDir(t *testing.T) {
 	write("README.md", `import x from 'not-code';`)
 	write(".claude/worktrees/feature/.git", "gitdir: /elsewhere")
 	write(".claude/worktrees/feature/src/index.ts", `import 'nested-worktree';`)
+	write(".gitignore", "# generated\n*.gen.ts\n/tmp/\n!keep.gen.ts\n")
+	write("src/schema.gen.ts", `import 'ignored-by-glob';`)
+	write("src/keep.gen.ts", `import 'kept-by-negation';`)
+	write("tmp/scratch.ts", `import 'ignored-anchored-dir';`)
+	write("pkg/tmp/real.ts", `import 'not-anchored-here';`)
+	write("pkg/.gitignore", "legacy/\n")
+	write("pkg/legacy/old.js", `require('ignored-by-nested-gitignore');`)
+	write("legacy/root.js", `require('nested-rule-does-not-apply');`)
 
-	s := New()
-	defer s.Close()
-	got, err := s.ScanDir(root)
+	got, err := ScanDir(root, Options{Workers: 3})
 	if err != nil {
 		t.Fatalf("ScanDir: %v", err)
 	}
-	want := []FileResult{{Path: "src/index.ts", Imports: []Import{{Specifier: "zod", Package: "zod", Kind: KindESM, Symbols: []string{"z"}, Line: 1}}}}
+	imp := func(spec string, kind Kind, symbols ...string) []Import {
+		return []Import{{Specifier: spec, Package: spec, Kind: kind, Symbols: symbols, Line: 1}}
+	}
+	want := []FileResult{
+		{Path: "legacy/root.js", Imports: imp("nested-rule-does-not-apply", KindCJS, SymbolNamespace)},
+		{Path: "pkg/tmp/real.ts", Imports: imp("not-anchored-here", KindESM)},
+		{Path: "src/index.ts", Imports: imp("zod", KindESM, "z")},
+		{Path: "src/keep.gen.ts", Imports: imp("kept-by-negation", KindESM)},
+	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("ScanDir mismatch\n got: %+v\nwant: %+v", got, want)
+	}
+}
+
+func TestScanDirRejectsFiles(t *testing.T) {
+	f := filepath.Join(t.TempDir(), "a.ts")
+	if err := os.WriteFile(f, []byte("export {}"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ScanDir(f, Options{}); !errors.Is(err, ErrNotDir) {
+		t.Errorf("err = %v; want ErrNotDir", err)
+	}
+	if _, err := ScanDir(filepath.Join(f, "missing"), Options{}); err == nil {
+		t.Error("missing dir: want an error")
 	}
 }

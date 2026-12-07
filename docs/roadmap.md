@@ -24,15 +24,18 @@ See [ADR-0012](adr/0012-incremental-milestones.md) for the rationale.
 - [x] UI embedded with `go:embed` behind the `embedui` build tag; Go-only builds serve a placeholder
 - [x] Go → TypeScript type generation (tygo), checked in CI
 - [x] Problems dashboard (drift, broken peers, duplicates, deprecated) and focus mode (chains graph, dependents, dependencies, peers, edge-kind filters)
-- [ ] Larger committed real-world fixtures — carried over to M3
 
-## M3 — Code references + npm  ← next
-- [ ] Scanner wired into the graph (files + symbols per workspace)
-- [ ] `tsconfig` paths / workspace aliases
-- [ ] Respect `.gitignore`; parallel scanning (one parser per worker)
-- [ ] npm `package-lock.json` v3 adapter
+## M3 — Code references + npm  ✅ done
+- [x] Scanner wired into the graph: every import resolved to the exact installed instance of its workspace ([ADR-0015](adr/0015-resolving-code-references.md))
+- [x] `tsconfig`/`jsconfig` `paths` and `baseUrl` (with `extends`); workspace self-references; framework-provided modules
+- [x] Undeclared imports as a problem (CLI `undeclared -check`, dashboard section)
+- [x] `deplens refs <pkg>` and a "where your code imports it" section in focus mode, with symbol counts
+- [x] Respect `.gitignore` without running git; parallel scanning (one parser per worker): ~1.5k files in ~1.7 s
+- [x] npm `package-lock.json` v2/v3 adapter with Node.js folder resolution; edges match `npm ls` on the fixture and on a real 14-workspace repo
+- [ ] Larger committed real-world fixtures — carried over to M4
+- [ ] Unused declared dependencies — needs layer 3 heuristics (configs, scripts) to avoid noise
 
-## M4 — Planner
+## M4 — Planner  ← next
 - [ ] Simulation via `--lockfile-only` in a temp copy
 - [ ] Impact set (lockfile diff, peers, `.d.ts` API diff)
 - [ ] Apply on a branch with rollback; align drift; move to catalog

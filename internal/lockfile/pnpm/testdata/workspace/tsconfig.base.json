@@ -1,0 +1,7 @@
+{
+  // Shared by every workspace.
+  "compilerOptions": {
+    "strict": true,
+    "paths": { "@shared/*": ["./packages/shared/*"] },
+  },
+}

@@ -7,12 +7,14 @@ import (
 
 	"github.com/fabenejr/deplens/internal/graph"
 	"github.com/fabenejr/deplens/internal/model"
+	"github.com/fabenejr/deplens/internal/refs"
 )
 
 const (
 	maxSearchHits = 50
 	maxChains     = 50
 	maxQueryLen   = 214 // npm's maximum package name length
+	maxReferences = 500
 )
 
 // index holds everything computed once per graph (the graph is immutable).
@@ -21,13 +23,14 @@ type index struct {
 	dupes      []DuplicateItem
 	peers      []PeerIssue
 	deprecated []DeprecatedItem
+	undeclared []UndeclaredItem
 	// byName maps a package name to its instances.
 	byName map[string][]*model.Node
 	names  []string
 	direct map[string]bool
 }
 
-func buildIndex(g *model.Graph) *index {
+func buildIndex(g *model.Graph, code *refs.Index) *index {
 	idx := &index{byName: map[string][]*model.Node{}, direct: map[string]bool{}}
 	for _, n := range g.Nodes() {
 		if n.Kind == model.KindPackage {
@@ -78,6 +81,14 @@ func buildIndex(g *model.Graph) *index {
 		})
 	}
 	sort.Slice(idx.deprecated, func(i, j int) bool { return idx.deprecated[i].Name < idx.deprecated[j].Name })
+	if code != nil {
+		for _, u := range code.Undeclared {
+			idx.undeclared = append(idx.undeclared, UndeclaredItem{
+				Workspace: g.Node(u.Workspace).Label(), Package: u.Package, Installed: u.Installed,
+				Files: u.Files, File: u.First.File, Line: u.First.Line,
+			})
+		}
+	}
 	return idx
 }
 
@@ -101,6 +112,11 @@ func (s *Server) overview(w http.ResponseWriter, _ *http.Request) {
 	ov.Counts.Duplicates = len(s.idx.dupes)
 	ov.Counts.Peers = len(s.idx.peers)
 	ov.Counts.Deprecated = len(s.idx.deprecated)
+	ov.Counts.Undeclared = len(s.idx.undeclared)
+	if s.refs != nil {
+		ov.CodeScanned = true
+		ov.Counts.SourceFiles = s.refs.Files
+	}
 	writeJSON(w, ov)
 }
 
@@ -118,6 +134,10 @@ func (s *Server) peers(w http.ResponseWriter, _ *http.Request) {
 
 func (s *Server) deprecated(w http.ResponseWriter, _ *http.Request) {
 	writeJSON(w, nonNil(s.idx.deprecated))
+}
+
+func (s *Server) undeclared(w http.ResponseWriter, _ *http.Request) {
+	writeJSON(w, nonNil(s.idx.undeclared))
 }
 
 // search matches package names by substring, ranked: exact name, prefix,
@@ -235,10 +255,38 @@ func (s *Server) pkg(w http.ResponseWriter, r *http.Request) {
 		}
 		d.Chains = append(d.Chains, c)
 	}
+	if s.refs != nil {
+		d.Usage = s.usage(d.Instances)
+	}
 	d.Dependents = nonNil(d.Dependents)
 	d.Dependencies = nonNil(d.Dependencies)
 	d.Chains = nonNil(d.Chains)
 	writeJSON(w, d)
+}
+
+// usage lists the code references to the given instances.
+func (s *Server) usage(instances []string) *Usage {
+	found := s.refs.To(instances...)
+	u := &Usage{Symbols: []SymbolUse{}, References: []CodeRef{}}
+	files := map[string]bool{}
+	for _, r := range found {
+		files[r.File] = true
+	}
+	u.Files = len(files)
+	for _, sym := range refs.Symbols(found) {
+		u.Symbols = append(u.Symbols, SymbolUse{Name: sym.Name, Files: sym.Files, TypeOnly: sym.TypeOnly})
+	}
+	if len(found) > maxReferences {
+		found, u.Truncated = found[:maxReferences], true
+	}
+	for _, r := range found {
+		u.References = append(u.References, CodeRef{
+			File: r.File, Line: r.Line, Workspace: s.graph.Node(r.Workspace).Label(),
+			Version: s.graph.Node(r.Target).Version, Specifier: r.Specifier, Kind: r.Kind,
+			Symbols: nonNil(r.Symbols), TypeOnly: r.TypeOnly, ViaRoot: r.ViaRoot,
+		})
+	}
+	return u
 }
 
 func nodeRef(n *model.Node) NodeRef {

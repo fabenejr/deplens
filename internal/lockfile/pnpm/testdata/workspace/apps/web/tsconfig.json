@@ -1,0 +1,5 @@
+{
+  "extends": "../../tsconfig.base.json",
+  /* Vite-style alias */
+  "compilerOptions": { "paths": { "@/*": ["./src/*"] } }
+}

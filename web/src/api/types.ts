@@ -36,6 +36,12 @@ export interface Counts {
   duplicates: number /* int */;
   peers: number /* int */;
   deprecated: number /* int */;
+  undeclared: number /* int */;
+  /**
+   * SourceFiles is the number of source files that import something; 0
+   * when the code was not scanned.
+   */
+  sourceFiles: number /* int */;
 }
 /**
  * WorkspaceSummary is one workspace and its direct dependency count.
@@ -52,6 +58,10 @@ export interface Overview {
   root: string;
   workspaces: WorkspaceSummary[];
   counts: Counts;
+  /**
+   * CodeScanned is false when deplens ran with -no-code.
+   */
+  codeScanned: boolean;
 }
 /**
  * DriftUsage is one workspace's direct use of a drifting package.
@@ -107,6 +117,22 @@ export interface DeprecatedItem {
   dependents: string[];
 }
 /**
+ * UndeclaredItem is returned in a list by GET /api/undeclared: a package a
+ * workspace imports without declaring it.
+ */
+export interface UndeclaredItem {
+  workspace: string;
+  package: string;
+  /**
+   * Installed is true when the lockfile has it for another package, so the
+   * import works only if the package manager hoists it.
+   */
+  installed: boolean;
+  files: number /* int */;
+  file: string;
+  line: number /* int */;
+}
+/**
  * SearchHit is returned in a list by GET /api/search?q=.
  */
 export interface SearchHit {
@@ -121,6 +147,46 @@ export interface SearchHit {
 export interface Chain {
   workspace: string;
   hops: EdgeRef[];
+}
+/**
+ * CodeRef is one import of the focused package in the repository's code.
+ */
+export interface CodeRef {
+  file: string;
+  line: number /* int */;
+  workspace: string;
+  /**
+   * Version is the installed version the import resolves to.
+   */
+  version: string;
+  specifier: string;
+  kind: 'esm' | 'reexport' | 'cjs' | 'dynamic';
+  symbols: string[];
+  typeOnly?: boolean;
+  /**
+   * ViaRoot is true when only the repository root declares the package.
+   */
+  viaRoot?: boolean;
+}
+/**
+ * SymbolUse is how many files import one export of the package.
+ */
+export interface SymbolUse {
+  name: string;
+  files: number /* int */;
+  typeOnly?: boolean;
+}
+/**
+ * Usage is where the repository's code imports the focused package.
+ */
+export interface Usage {
+  files: number /* int */;
+  symbols: SymbolUse[];
+  references: CodeRef[];
+  /**
+   * Truncated is true when References was cut to the first maxReferences.
+   */
+  truncated: boolean;
 }
 /**
  * PackageDetail is returned by GET /api/package?name=&version=.
@@ -146,6 +212,10 @@ export interface PackageDetail {
   dependencies: EdgeRef[];
   chains: Chain[];
   truncated: boolean;
+  /**
+   * Usage is nil when the code was not scanned.
+   */
+  usage?: Usage;
   /**
    * Nodes describes every node referenced above, by ID.
    */

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useApi } from '../api/client'
 import type { EdgeRef, NodeRef, PackageDetail } from '../api/types'
 import { ChainGraph } from './ChainGraph'
+import { CodeUsage } from './CodeUsage'
 import { KINDS, KindFilter, KindMark, type Kind } from './kinds'
 import { Link } from './Link'
 import { ErrorNote, Loading } from './Status'
@@ -58,6 +59,8 @@ export function Focus({ name, version }: { name: string; version?: string }) {
         <ChainGraph detail={d} enabled={enabled} />
         {d.truncated && <p className="muted">Showing the 50 shortest chains.</p>}
       </section>
+
+      {d.usage && <CodeUsage usage={d.usage} detail={d} />}
 
       <div className="relations">
         <Relations title="Depends on it" empty="Nothing depends on it." edges={d.dependents} side="from" nodes={d.nodes} />
