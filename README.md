@@ -1,7 +1,9 @@
 # deplens
 
 [![CI](https://github.com/fabenejr/deplens/actions/workflows/ci.yml/badge.svg)](https://github.com/fabenejr/deplens/actions/workflows/ci.yml)
+[![CodeQL](https://github.com/fabenejr/deplens/actions/workflows/codeql.yml/badge.svg)](https://github.com/fabenejr/deplens/actions/workflows/codeql.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![Sponsor](https://img.shields.io/badge/sponsor-GitHub%20Sponsors-ea4aaa?logo=githubsponsors&logoColor=white)](https://github.com/sponsors/fabenejr)
 
 **See why every package is in your Node.js project, where your code uses it, and what changing it would break.**
 
@@ -338,6 +340,12 @@ The UI listens on `127.0.0.1` only and every request needs the token from the pr
 - [Architecture decisions](docs/adr/README.md)
 - [Roadmap](docs/roadmap.md)
 - [Contributing](CONTRIBUTING.md)
+- [Code of conduct](CODE_OF_CONDUCT.md)
+- [Security policy](SECURITY.md)
+
+## Support the project
+
+deplens is free and open source. If it saves you time, you can [sponsor its development](https://github.com/sponsors/fabenejr). Stars, bug reports and pull requests help too.
 
 ## License
 

@@ -2,6 +2,8 @@
 
 Thanks for helping! deplens is early (see the [roadmap](docs/roadmap.md)). Read the [design](docs/design.md) and the [ADRs](docs/adr/README.md) before larger changes.
 
+Participation follows the [code of conduct](CODE_OF_CONDUCT.md). Report security problems privately, as the [security policy](SECURITY.md) describes.
+
 ## Prerequisites
 
 - **Go** (version in `go.mod`)
