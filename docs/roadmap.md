@@ -47,7 +47,9 @@ See [ADR-0012](adr/0012-incremental-milestones.md) for the rationale.
 - [ ] Larger committed real-world fixtures — carried over
 
 ## M5 — AI  ✅ done
-- [x] `ai.Provider` + Gemini adapter (BYOK: `GEMINI_API_KEY`, `DEPLENS_AI_MODEL`) ([ADR-0017](adr/0017-explaining-changes.md))
+- [x] `ai.Provider` + Gemini adapter ([ADR-0017](adr/0017-explaining-changes.md))
+- [x] Anthropic, OpenAI, OpenRouter, Ollama and compatible adapters; `deplens auth` ([ADR-0018](adr/0018-ai-providers-and-credentials.md))
+- [x] `deplens mcp` server and Sign in with ChatGPT ([ADR-0019](adr/0019-mcp-server-and-chatgpt-sign-in.md))
 - [x] Registry client (`.npmrc` registries, integrity-checked tarballs, bounded extraction) + on-disk cache
 - [x] Changelog sources: tarball changelog, GitHub Releases, repository `CHANGELOG.md`; budgeted excerpts
 - [x] `.d.ts` API diff between versions, filtered to the symbols your code imports and the types they mention

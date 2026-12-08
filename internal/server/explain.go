@@ -18,7 +18,7 @@ import (
 // ExplainConfig enables explaining the packages of a plan (ADR-0017).
 type ExplainConfig struct {
 	Sources explain.Sources
-	// Provider is nil when the user set no AI key.
+	// Provider is nil when the user configured none.
 	Provider ai.Provider
 }
 
@@ -180,7 +180,7 @@ func (s *Server) explainAI(w http.ResponseWriter, r *http.Request) {
 	}
 	cfg := s.plans.cfg.Explain
 	if cfg.Provider == nil {
-		writeError(w, http.StatusServiceUnavailable, "no AI key is set: start deplens with GEMINI_API_KEY in the environment")
+		writeError(w, http.StatusServiceUnavailable, "no AI provider is configured: run `deplens auth login` and start deplens again")
 		return
 	}
 	s.plans.mu.Lock()

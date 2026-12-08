@@ -2,7 +2,6 @@ package cli
 
 import (
 	"context"
-	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -28,20 +27,20 @@ const explainUsage = `usage:
   deplens explain <pkg> <from> <to>   between two published versions
 
 Reads the changelog and compares the type declarations of both versions,
-filtered to the symbols your code imports. With GEMINI_API_KEY set, a model
-summarizes that evidence; every claim cites it or is marked as a guess.
+filtered to the symbols your code imports. With an AI provider configured
+(deplens auth login), a model summarizes that evidence; every claim cites it or is marked as a guess.
 
 flags:
   -dir string   repository root (default ".")
+  -provider id  use this provider instead of the saved one (see deplens auth)
+  -model name   use this model
   -no-ai        do not call the model, even with a key
   -dry-run      print exactly what would be sent to the model, and stop
   -no-code      skip the source scan (every API change is listed)
   -json         machine-readable output
 
 environment:
-  GEMINI_API_KEY (or GOOGLE_API_KEY)   your key; the AI layer is off without it
-  DEPLENS_AI_MODEL                     model name (default ` + ai.DefaultGeminiModel + `)
-  GITHUB_TOKEN                         optional, raises GitHub's rate limit for release notes
+  GITHUB_TOKEN  optional, raises GitHub's rate limit for release notes
 `
 
 // explainResult is the JSON shape of 'deplens explain'.
@@ -57,6 +56,8 @@ func runExplain(args []string, stdout, stderr io.Writer) int {
 	fs.SetOutput(stderr)
 	fs.Usage = func() { fmt.Fprint(stderr, explainUsage) }
 	dir := fs.String("dir", ".", "repository root")
+	provider := fs.String("provider", "", "AI provider")
+	modelName := fs.String("model", "", "AI model")
 	noAI := fs.Bool("no-ai", false, "do not call the model")
 	dryRun := fs.Bool("dry-run", false, "print the model's input and stop")
 	noCode := fs.Bool("no-code", false, "skip the source scan")
@@ -134,8 +135,8 @@ func runExplain(args []string, stdout, stderr io.Writer) int {
 
 	var p ai.Provider
 	if !*noAI {
-		p, err = ai.FromEnv()
-		if err != nil && !errors.Is(err, ai.ErrNoKey) {
+		p, err = aiProvider(*provider, *modelName)
+		if err != nil {
 			res.AIError = err.Error()
 		}
 	}
@@ -155,7 +156,7 @@ func runExplain(args []string, stdout, stderr io.Writer) int {
 	case res.AIError != "":
 		fmt.Fprintf(stdout, "\nAI summary failed: %s\n", res.AIError)
 	case !*noAI:
-		fmt.Fprintf(stdout, "\nSet %s for an AI summary of this evidence (see what would be sent with -dry-run).\n", ai.EnvGeminiKey)
+		fmt.Fprintln(stdout, "\nFor an AI summary of this evidence, run `deplens auth login` (see what would be sent with -dry-run).")
 	}
 	return exitOK
 }

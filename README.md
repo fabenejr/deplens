@@ -22,7 +22,7 @@ Runs as a single local binary (`npx deplens`) with a web UI; nothing leaves your
 | M2 | Web UI: dashboard + focus mode | ✅ done |
 | M3 | Code references in the graph + npm lockfile | ✅ done |
 | M4 | Planner: simulate, apply, align, catalogs | ✅ done |
-| M5 | AI impact reports (Gemini first, pluggable) | ✅ done |
+| M5 | AI impact reports (Gemini, Claude, OpenAI, OpenRouter, local models) | ✅ done |
 
 ## Try it (build from source)
 
@@ -54,10 +54,46 @@ go build -o bin/ ./cmd/deplens                # CLI only, no Node needed
 ```sh
 ./bin/deplens explain zod -no-ai -dir path/to/repo          # installed zod → latest: API diff of what you import + release notes
 ./bin/deplens explain zod 3.22.4 3.23.8 -dry-run            # print exactly what would be sent to the AI model, send nothing
-GEMINI_API_KEY=… ./bin/deplens explain zod 4.0.0 -dir path/to/repo   # adds a summary whose claims cite the evidence
+./bin/deplens explain zod 4.0.0 -dir path/to/repo          # with a provider configured, adds a summary that cites the evidence
 ```
 
-deplens compares the TypeScript declarations of both versions (filtered to the symbols your code imports) and collects changelog entries from the package, its GitHub Releases or its repository. That needs no AI. With your own Gemini key (`GEMINI_API_KEY`, model via `DEPLENS_AI_MODEL`), it can also ask for a summary: you see the exact text first, it contains no file paths or source code, and every claim either cites an evidence id (`D1`, `E2`) or is marked as a guess. In the UI the same flow is on the plan page under "What changes in …". `GITHUB_TOKEN` is optional and raises GitHub's rate limit ([ADR-0017](docs/adr/0017-explaining-changes.md)).
+deplens compares the TypeScript declarations of both versions (filtered to the symbols your code imports) and collects changelog entries from the package, its GitHub Releases or its repository. That needs no AI. With an AI provider of your choice (below), it can also ask for a summary: you see the exact text first, it contains no file paths or source code, and every claim either cites an evidence id (`D1`, `E2`) or is marked as a guess. In the UI the same flow is on the plan page under "What changes in …". `GITHUB_TOKEN` is optional and raises GitHub's rate limit ([ADR-0017](docs/adr/0017-explaining-changes.md)).
+
+### Choose an AI provider (optional)
+
+```sh
+./bin/deplens auth login              # pick a provider from a list
+./bin/deplens auth login openrouter   # sign in through the browser
+./bin/deplens auth test               # one tiny real request
+./bin/deplens auth status             # provider, model and where the key is (never the key)
+```
+
+| Provider | How you authenticate |
+|---|---|
+| `chatgpt` | browser sign-in; uses your ChatGPT plan, no key ([manage usage](https://chatgpt.com/settings/usage)) |
+| `openrouter` | browser sign-in; gives access to many models |
+| `gemini`, `openai` | create a key on the page that opens, paste it (hidden) |
+| `anthropic` | paste a key, or press Enter and use `ant auth login` |
+| `ollama` | none, runs locally: `-model <name>`, and start it with `OLLAMA_CONTEXT_LENGTH=32000` |
+| `compatible` | any OpenAI-compatible server: `-base-url`, `-model` |
+
+Keys are kept in your system's keychain. Environment variables (`GEMINI_API_KEY`, `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `OPENROUTER_API_KEY`) work too and win over saved keys. `-provider` and `-model` on `ui` and `explain` override the saved choice. Nothing about the provider is read from the repository being analyzed ([ADR-0018](docs/adr/0018-ai-providers-and-credentials.md)).
+
+### Use it from your AI assistant (MCP)
+
+`deplens mcp` lets Claude Code, Claude Desktop, Codex, Gemini CLI, Cursor, VS Code and other MCP clients ask about your dependencies with their own sign-in; deplens needs no key. For Claude Code:
+
+```sh
+claude mcp add deplens -- /path/to/deplens mcp -dir /path/to/repo
+```
+
+For apps configured with JSON:
+
+```json
+{ "mcpServers": { "deplens": { "command": "/path/to/deplens", "args": ["mcp", "-dir", "/path/to/repo"] } } }
+```
+
+Then ask, for example, "what would upgrading zod to 4 break here?". The tools (`why`, `find_references`, `check_problems`, `explain_upgrade`) only read. Their results, including the file paths where a package is imported, go to your assistant's provider ([ADR-0019](docs/adr/0019-mcp-server-and-chatgpt-sign-in.md)).
 
 The UI binds to `127.0.0.1` only and is protected by a per-run token in the printed URL ([ADR-0014](docs/adr/0014-local-server-security-and-embedded-ui.md)).
 

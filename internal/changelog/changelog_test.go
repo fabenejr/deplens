@@ -9,6 +9,8 @@ import (
 	"testing"
 
 	"github.com/fabenejr/deplens/internal/registry"
+
+	"github.com/Masterminds/semver/v3"
 )
 
 const keepAChangelog = `# Changelog
@@ -232,5 +234,16 @@ func TestBudget(t *testing.T) {
 	}
 	if cut("héllo", 2) != "h" || cut("ab\ncdefgh", 5) != "ab\ncd" || cut("abcdef\ngh", 8) != "abcdef" {
 		t.Errorf("cut: %q %q %q", cut("héllo", 2), cut("ab\ncdefgh", 5), cut("abcdef\ngh", 8))
+	}
+}
+
+func TestMissingMajors(t *testing.T) {
+	got := map[string]Excerpt{"4.1.0": {}, "5.0.0": {}}
+	missing := missingMajors(got, semver.MustParse("3.24.1"), semver.MustParse("6.2.0"))
+	if strings.Join(missing, " ") != "4.0.0 6.0.0" {
+		t.Fatalf("missing = %v", missing)
+	}
+	if m := missingMajors(got, semver.MustParse("4.0.0"), semver.MustParse("4.1.0")); m != nil {
+		t.Fatalf("same major: %v", m)
 	}
 }

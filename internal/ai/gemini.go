@@ -11,17 +11,12 @@ import (
 	"net/url"
 	"regexp"
 	"strings"
-	"time"
 )
 
 // DefaultGeminiModel is a current Flash model; DEPLENS_AI_MODEL overrides it.
 const DefaultGeminiModel = "gemini-3.6-flash"
 
-const (
-	geminiBase    = "https://generativelanguage.googleapis.com/v1beta/"
-	geminiTimeout = 2 * time.Minute
-	maxAnswer     = 1 << 20
-)
+const geminiBase = "https://generativelanguage.googleapis.com/v1beta/"
 
 // Gemini calls the Gemini API's generateContent. The key travels only in the
 // x-goog-api-key header, never in a URL or an error message.
@@ -32,16 +27,16 @@ type Gemini struct {
 	model string
 }
 
-var modelRE = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$`)
+var geminiModelRE = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$`)
 
 // NewGemini returns a Gemini provider; an empty or invalid model means
 // DefaultGeminiModel.
 func NewGemini(key, model string) *Gemini {
 	model = strings.TrimPrefix(model, "models/")
-	if !modelRE.MatchString(model) {
+	if !geminiModelRE.MatchString(model) {
 		model = DefaultGeminiModel
 	}
-	return &Gemini{HTTP: &http.Client{Timeout: geminiTimeout}, Base: geminiBase, key: key, model: model}
+	return &Gemini{HTTP: httpClient(), Base: geminiBase, key: key, model: model}
 }
 
 // Name implements Provider.
@@ -91,7 +86,7 @@ func (g *Gemini) Generate(ctx context.Context, req Request) (string, error) {
 	}
 	body.Contents = []geminiContent{{Role: "user", Parts: []geminiPart{{Text: req.Prompt}}}}
 	body.GenerationConfig.ResponseMimeType = "application/json"
-	body.GenerationConfig.ResponseSchema = req.Schema
+	body.GenerationConfig.ResponseSchema = geminiSchema(req.Schema)
 	b, err := json.Marshal(body)
 	if err != nil {
 		return "", err
@@ -105,12 +100,12 @@ func (g *Gemini) Generate(ctx context.Context, req Request) (string, error) {
 	hr.Header.Set("x-goog-api-key", g.key)
 	resp, err := g.HTTP.Do(hr)
 	if err != nil {
-		return "", g.scrub(fmt.Errorf("calling Gemini: %w", err))
+		return "", scrub(fmt.Errorf("calling Gemini: %w", err), g.key)
 	}
 	defer func() { _ = resp.Body.Close() }() // read-only
 	raw, err := io.ReadAll(io.LimitReader(resp.Body, maxAnswer+1))
 	if err != nil {
-		return "", g.scrub(err)
+		return "", scrub(err, g.key)
 	}
 	if len(raw) > maxAnswer {
 		return "", errors.New("the Gemini answer is too large")
@@ -120,9 +115,9 @@ func (g *Gemini) Generate(ctx context.Context, req Request) (string, error) {
 	if resp.StatusCode != http.StatusOK {
 		msg := resp.Status
 		if jerr == nil && out.Error != nil && out.Error.Message != "" {
-			msg = fmt.Sprintf("%s: %s", resp.Status, clip(out.Error.Message, 300))
+			msg = fmt.Sprintf("%s: %s", resp.Status, clip(out.Error.Message))
 		}
-		return "", g.scrub(fmt.Errorf("gemini answered %s", msg))
+		return "", scrub(fmt.Errorf("gemini answered %s", msg), g.key)
 	}
 	if jerr != nil {
 		return "", fmt.Errorf("reading the Gemini answer: %w", jerr)
@@ -143,17 +138,38 @@ func (g *Gemini) Generate(ctx context.Context, req Request) (string, error) {
 	return text.String(), nil
 }
 
-// scrub removes the key from an error, should a transport ever echo it.
-func (g *Gemini) scrub(err error) error {
-	if g.key == "" || !strings.Contains(err.Error(), g.key) {
-		return err
+// geminiSchema rewrites a JSON Schema into Gemini's OpenAPI subset: type
+// names in capitals and no additionalProperties.
+func geminiSchema(s map[string]any) map[string]any {
+	if s == nil {
+		return nil
 	}
-	return errors.New(strings.ReplaceAll(err.Error(), g.key, "[key]"))
-}
-
-func clip(s string, n int) string {
-	if len(s) <= n {
-		return s
+	out := make(map[string]any, len(s))
+	for k, v := range s {
+		switch k {
+		case "additionalProperties":
+			continue
+		case "type":
+			if t, ok := v.(string); ok {
+				v = strings.ToUpper(t)
+			}
+		case "items":
+			if m, ok := v.(map[string]any); ok {
+				v = geminiSchema(m)
+			}
+		case "properties":
+			if props, ok := v.(map[string]any); ok {
+				mapped := make(map[string]any, len(props))
+				for name, p := range props {
+					if m, ok := p.(map[string]any); ok {
+						p = geminiSchema(m)
+					}
+					mapped[name] = p
+				}
+				v = mapped
+			}
+		}
+		out[k] = v
 	}
-	return s[:n] + "…"
+	return out
 }

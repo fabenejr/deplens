@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"regexp"
 	"sort"
+	"strings"
 
 	"github.com/fabenejr/deplens/internal/apidiff"
 	"github.com/fabenejr/deplens/internal/cache"
@@ -48,9 +49,11 @@ type Evidence struct {
 	Used     []string            `json:"used,omitempty"`
 	Excerpts []changelog.Excerpt `json:"excerpts"`
 	// OmittedVersions counts changelog entries left out to stay small.
-	OmittedVersions int          `json:"omittedVersions,omitempty"`
-	API             apidiff.Diff `json:"api"`
-	Notes           []string     `json:"notes,omitempty"`
+	OmittedVersions int `json:"omittedVersions,omitempty"`
+	// MissingMajors are major releases in the range with no changelog entry.
+	MissingMajors []string     `json:"missingMajors,omitempty"`
+	API           apidiff.Diff `json:"api"`
+	Notes         []string     `json:"notes,omitempty"`
 }
 
 // ErrSameVersion is returned when there is nothing to explain.
@@ -129,6 +132,11 @@ func Gather(ctx context.Context, src Sources, req Request) (*Evidence, error) {
 		}
 		e.Excerpts, e.OmittedVersions = res.Excerpts, res.Omitted
 		e.Notes = append(e.Notes, res.Notes...)
+		if len(res.MissingMajors) > 0 {
+			e.MissingMajors = res.MissingMajors
+			e.Notes = append(e.Notes, "no release notes were found for "+strings.Join(res.MissingMajors, ", ")+
+				": check the package's migration guide, because a major release is where breaking changes are")
+		}
 	}
 	for i := range e.Excerpts {
 		e.Excerpts[i].ID = fmt.Sprintf("E%d", i+1)

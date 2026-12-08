@@ -32,6 +32,8 @@ Commands:
   explain <pkg> [from] <to>
                        what changes between two versions: changelog, type declarations
                        filtered to what your code imports, and an AI summary with your key
+  auth <command>       choose the AI provider and save its key (login, status, test, ...)
+  mcp                  MCP server: let your AI assistant use deplens with its own sign-in
   scan [dir]           raw imports of every source file (no lockfile needed)
   version              print the version
 
@@ -87,6 +89,10 @@ func Run(args []string, stdout, stderr io.Writer) int {
 		return runPlan(rest, stdout, stderr)
 	case "explain":
 		return runExplain(rest, stdout, stderr)
+	case "mcp":
+		return runMCP(rest, stderr)
+	case "auth":
+		return runAuth(rest, stdout, stderr)
 	default:
 		fmt.Fprintf(stderr, "deplens: unknown command %q\n\n%s", cmd, usage)
 		return exitUsage

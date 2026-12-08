@@ -16,7 +16,6 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/fabenejr/deplens/internal/ai"
 	"github.com/fabenejr/deplens/internal/cache"
 	"github.com/fabenejr/deplens/internal/changelog"
 	"github.com/fabenejr/deplens/internal/explain"
@@ -36,6 +35,8 @@ func runUI(args []string, stdout, stderr io.Writer) int {
 	port := fs.Int("port", 0, "port to listen on (0 picks a free one)")
 	noOpen := fs.Bool("no-open", false, "do not open the browser")
 	noCode := fs.Bool("no-code", false, "skip scanning source files for imports")
+	provider := fs.String("provider", "", "AI provider for summaries (see deplens auth)")
+	modelName := fs.String("model", "", "AI model")
 	if code, ok := parseFlags(fs, args); !ok {
 		return code
 	}
@@ -77,7 +78,12 @@ func runUI(args []string, stdout, stderr io.Writer) int {
 		Changelog: changelog.NewFetcher(os.Getenv("GITHUB_TOKEN"), c),
 		Cache:     c,
 	}}
-	if p, err := ai.FromEnv(); err == nil {
+	switch p, err := aiProvider(*provider, *modelName); {
+	case err != nil:
+		fmt.Fprintf(stdout, "AI summaries are off: %v\n", err)
+	case p == nil:
+		fmt.Fprintln(stdout, "AI summaries are off: run `deplens auth login` to turn them on")
+	default:
 		explainCfg.Provider = p
 		fmt.Fprintf(stdout, "AI summaries: %s (%s), sent only when you ask\n", p.Name(), p.Model())
 	}

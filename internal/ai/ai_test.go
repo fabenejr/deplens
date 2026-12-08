@@ -3,34 +3,12 @@ package ai
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
 )
-
-func TestFromEnv(t *testing.T) {
-	env := map[string]string{}
-	lookup := func(k string) string { return env[k] }
-	if _, err := fromLookup(lookup); !errors.Is(err, ErrNoKey) {
-		t.Fatalf("no key: %v", err)
-	}
-	env[EnvGoogleKey] = "g"
-	p, err := fromLookup(lookup)
-	if err != nil || p.Name() != "gemini" || p.Model() != DefaultGeminiModel {
-		t.Fatalf("google key: %v %v", p, err)
-	}
-	env[EnvGeminiKey], env[EnvModel] = "k", "models/gemini-x-flash"
-	p, _ = fromLookup(lookup)
-	if p.Model() != "gemini-x-flash" || p.(*Gemini).key != "k" {
-		t.Errorf("model %q", p.Model())
-	}
-	if NewGemini("k", "../evil").Model() != DefaultGeminiModel {
-		t.Error("invalid model names fall back to the default")
-	}
-}
 
 func TestGeminiGenerate(t *testing.T) {
 	var got struct {
@@ -46,7 +24,7 @@ func TestGeminiGenerate(t *testing.T) {
 	defer srv.Close()
 	g := NewGemini("secret-key", "m1")
 	g.Base = srv.URL + "/v1beta/"
-	out, err := g.Generate(context.Background(), Request{System: "sys", Prompt: "hi", Schema: map[string]any{"type": "OBJECT"}})
+	out, err := g.Generate(context.Background(), Request{System: "sys", Prompt: "hi", Schema: map[string]any{"type": "object", "additionalProperties": false}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -59,6 +37,9 @@ func TestGeminiGenerate(t *testing.T) {
 	gc := got.body["generationConfig"].(map[string]any)
 	if gc["responseMimeType"] != "application/json" || gc["responseSchema"] == nil || got.body["systemInstruction"] == nil {
 		t.Errorf("body: %v", got.body)
+	}
+	if rs := gc["responseSchema"].(map[string]any); rs["type"] != "OBJECT" || rs["additionalProperties"] != nil {
+		t.Errorf("schema not translated: %v", rs)
 	}
 	for _, k := range []string{"temperature", "topP", "topK"} {
 		if _, ok := gc[k]; ok {

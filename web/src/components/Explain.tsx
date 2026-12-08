@@ -229,7 +229,7 @@ function Summary({ planID, x }: { planID: string; x: Explanation }) {
   if (!x.provider) {
     return (
       <p className="explain-ai muted">
-        For a summary of this evidence by an AI model, start deplens with <code>GEMINI_API_KEY</code> set. Each claim will
+        For a summary of this evidence by an AI model, run <code>deplens auth login</code> and start deplens again. Each claim will
         cite the entries below.
       </p>
     )
@@ -257,6 +257,14 @@ function Summary({ planID, x }: { planID: string; x: Explanation }) {
         : the package name, both versions, the symbols you import, the declaration changes and the changelog entries below.
         No file paths or source code.
       </p>
+      {provider.name === 'chatgpt' && (
+        <p className="muted">
+          Using ChatGPT plan.{' '}
+          <a href="https://chatgpt.com/settings/usage" target="_blank" rel="noreferrer">
+            Manage usage
+          </a>
+        </p>
+      )}
       <details>
         <summary>See exactly what is sent</summary>
         <pre className="payload">

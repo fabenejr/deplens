@@ -50,8 +50,10 @@ const (
 type Result struct {
 	Excerpts []Excerpt `json:"excerpts"`
 	// Omitted counts versions in the range left out to stay within budget.
-	Omitted int      `json:"omitted,omitempty"`
-	Notes   []string `json:"notes,omitempty"`
+	Omitted int `json:"omitted,omitempty"`
+	// MissingMajors are the major releases in the range with no entry.
+	MissingMajors []string `json:"missingMajors,omitempty"`
+	Notes         []string `json:"notes,omitempty"`
 }
 
 // Fetcher reads GitHub releases and repository changelogs. A token is
@@ -165,10 +167,33 @@ func (f *Fetcher) Collect(ctx context.Context, pkg *registry.Package, from, to s
 		}
 	}
 	res.Excerpts, res.Omitted = budget(got)
+	res.MissingMajors = missingMajors(got, lo, hi)
 	if len(res.Excerpts) == 0 {
 		res.Notes = append(res.Notes, "no changelog entries were found for these versions")
 	}
 	return res, nil
+}
+
+// maxMissing bounds the list when versions jump far, as in date versioning.
+const maxMissing = 5
+
+// missingMajors lists the X.0.0 releases between lo and hi that no source
+// described: usually the entries that matter most.
+func missingMajors(got map[string]Excerpt, lo, hi *semver.Version) []string {
+	if lo == nil {
+		return nil
+	}
+	var out []string
+	for m := lo.Major() + 1; m <= hi.Major() && len(out) < maxMissing; m++ {
+		v := fmt.Sprintf("%d.0.0", m)
+		if m == hi.Major() && hi.Prerelease() != "" {
+			break
+		}
+		if _, ok := got[v]; !ok {
+			out = append(out, v)
+		}
+	}
+	return out
 }
 
 // budget keeps excerpts within MaxTotal, preferring major, then minor

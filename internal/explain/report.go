@@ -33,26 +33,21 @@ Rules:
 - At most 12 items. Do not invent versions, APIs or migration steps. If the evidence is thin, say so in the summary.
 - "summary" is two or three sentences: is this upgrade likely to need code changes, and where.`
 
-// schema is the JSON shape the provider must answer with.
-var schema = map[string]any{
-	"type": "OBJECT",
-	"properties": map[string]any{
-		"summary": map[string]any{"type": "STRING"},
-		"items": map[string]any{
-			"type": "ARRAY",
-			"items": map[string]any{
-				"type": "OBJECT",
-				"properties": map[string]any{
-					"claim":     map[string]any{"type": "STRING"},
-					"severity":  map[string]any{"type": "STRING", "enum": []string{SeverityBreaking, SeverityBehavior, SeverityDeprecation, SeverityInfo}},
-					"symbols":   map[string]any{"type": "ARRAY", "items": map[string]any{"type": "STRING"}},
-					"citations": map[string]any{"type": "ARRAY", "items": map[string]any{"type": "STRING"}},
-				},
-				"required": []string{"claim", "severity", "citations"},
-			},
-		},
-	},
-	"required": []string{"summary", "items"},
+// schema is the JSON shape the provider must answer with (see ai.Request).
+var schema = object(map[string]any{
+	"summary": str,
+	"items": map[string]any{"type": "array", "items": object(map[string]any{
+		"claim":     str,
+		"severity":  map[string]any{"type": "string", "enum": []string{SeverityBreaking, SeverityBehavior, SeverityDeprecation, SeverityInfo}},
+		"symbols":   map[string]any{"type": "array", "items": str},
+		"citations": map[string]any{"type": "array", "items": str},
+	}, "claim", "severity", "symbols", "citations")},
+}, "summary", "items")
+
+var str = map[string]any{"type": "string"}
+
+func object(properties map[string]any, required ...string) map[string]any {
+	return map[string]any{"type": "object", "properties": properties, "required": required, "additionalProperties": false}
 }
 
 // BuildPayload renders the evidence as the provider's input. It contains
@@ -102,6 +97,9 @@ func BuildPayload(e *Evidence) Payload {
 			b.WriteString("(excerpt shortened)\n")
 		}
 		b.WriteString("---\n")
+	}
+	if len(e.MissingMajors) > 0 {
+		fmt.Fprintf(&b, "No release notes were found for the major release(s) %s, so their changes are not in these excerpts. Say so in the summary.\n", strings.Join(e.MissingMajors, ", "))
 	}
 	if e.OmittedVersions > 0 {
 		fmt.Fprintf(&b, "(%d patch releases in the range were left out)\n", e.OmittedVersions)

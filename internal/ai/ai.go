@@ -1,13 +1,15 @@
-// Package ai is the optional model layer (ADR-0008): a Provider turns a
-// prompt into JSON that follows a schema. Users bring their own key; without
-// one deplens works the same, minus the summary.
+// Package ai is the optional model layer (ADR-0008, ADR-0018): a Provider
+// turns a prompt into JSON that follows a schema. One adapter per wire
+// protocol (Gemini, Anthropic, OpenAI-compatible) sits behind it, so the
+// rest of deplens does not know which model the user chose.
 package ai
 
 import (
 	"context"
 	"errors"
-	"os"
+	"net/http"
 	"strings"
+	"time"
 )
 
 // Request is one generation: instructions, the user content and the shape
@@ -15,13 +17,16 @@ import (
 type Request struct {
 	System string
 	Prompt string
-	// Schema uses the OpenAPI subset common to providers: type (OBJECT,
-	// ARRAY, STRING, ...), properties, items, enum, required.
+	// Schema is a JSON Schema using only type, properties, items, enum,
+	// required and additionalProperties=false, with every property required:
+	// the subset all providers accept. Adapters translate it as needed.
 	Schema map[string]any
 }
 
-// Provider is a model reachable with the user's own key.
+// Provider is a model the user has access to.
 type Provider interface {
+	// Name says who receives the data, including the host for custom
+	// endpoints.
 	Name() string
 	Model() string
 	// Generate returns the model's JSON answer as text.
@@ -29,27 +34,34 @@ type Provider interface {
 }
 
 // ErrNoKey means no provider is configured.
-var ErrNoKey = errors.New("no AI key is set; set GEMINI_API_KEY to get a summary")
+var ErrNoKey = errors.New("no AI provider is configured; run `deplens auth login`")
 
-// Environment variables read by FromEnv.
 const (
-	EnvGeminiKey = "GEMINI_API_KEY"
-	EnvGoogleKey = "GOOGLE_API_KEY"
-	EnvModel     = "DEPLENS_AI_MODEL"
+	timeout   = 3 * time.Minute
+	maxAnswer = 1 << 20
 )
 
-// FromEnv returns the provider configured in the environment.
-func FromEnv() (Provider, error) {
-	return fromLookup(os.Getenv)
+// httpClient never follows redirects: a redirect would carry the key to
+// wherever the server points.
+func httpClient() *http.Client {
+	return &http.Client{
+		Timeout:       timeout,
+		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+	}
 }
 
-func fromLookup(env func(string) string) (Provider, error) {
-	key := strings.TrimSpace(env(EnvGeminiKey))
-	if key == "" {
-		key = strings.TrimSpace(env(EnvGoogleKey))
+// scrub removes the key from an error, should anything ever echo it.
+func scrub(err error, key string) error {
+	if key == "" || !strings.Contains(err.Error(), key) {
+		return err
 	}
-	if key == "" {
-		return nil, ErrNoKey
+	return errors.New(strings.ReplaceAll(err.Error(), key, "[key]"))
+}
+
+func clip(s string) string {
+	const n = 300
+	if len(s) <= n {
+		return s
 	}
-	return NewGemini(key, strings.TrimSpace(env(EnvModel))), nil
+	return strings.ToValidUTF8(s[:n], "") + "…"
 }

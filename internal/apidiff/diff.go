@@ -112,7 +112,11 @@ func Compare(before, after *API, used []string) Diff {
 			if c.Before == c.After {
 				c.After = ""
 			}
-			c.RemovedMembers, c.AddedMembers, c.ChangedMembers = memberDiff(b.Members, a.Members)
+			bm, am := b.Members, a.Members
+			if a.Kind == KindNamespace {
+				bm, am = labelRenamed(bm, am)
+			}
+			c.RemovedMembers, c.AddedMembers, c.ChangedMembers = memberDiff(bm, am)
 		default:
 			continue
 		}
@@ -199,6 +203,35 @@ func memberDiff(before, after map[string]string) (removed, added, changed []stri
 		}
 	}
 	return capList(removed), capList(added), capList(changed)
+}
+
+// declaredRE matches the name a declaration gives itself.
+var declaredRE = regexp.MustCompile(`^(?:abstract class|class|interface|type|enum|namespace|function|const|let|var)\s+([A-Za-z_$][A-Za-z0-9_$]*)`)
+
+// labelRenamed prefixes namespace members exported under a name other than
+// the declared one (`export { ZodType as Schema }`) with the exported name,
+// so a change to Schema does not read as a change to ZodType. A member is
+// labelled on both sides or neither, and equal members stay equal.
+func labelRenamed(before, after map[string]string) (map[string]string, map[string]string) {
+	renamed := map[string]bool{}
+	for _, m := range []map[string]string{before, after} {
+		for k, v := range m {
+			if d := declaredRE.FindStringSubmatch(v); d != nil && d[1] != k {
+				renamed[k] = true
+			}
+		}
+	}
+	label := func(m map[string]string) map[string]string {
+		out := make(map[string]string, len(m))
+		for k, v := range m {
+			if renamed[k] {
+				v = k + ": " + v
+			}
+			out[k] = v
+		}
+		return out
+	}
+	return label(before), label(after)
 }
 
 func capList(s []string) []string {

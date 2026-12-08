@@ -193,3 +193,25 @@ declare module "something-else" { export function nope(): void }`,
 		t.Errorf("cycle: %v", sortedKeys(cyc.Symbols))
 	}
 }
+
+func TestRenamedNamespaceMembersKeepTheExportedName(t *testing.T) {
+	api := func(decl string) *API {
+		return Extract("p", map[string]string{
+			"package.json": `{"types":"index.d.ts"}`,
+			"index.d.ts":   "import * as z from \"./m\";\nexport { z };\n",
+			"m.d.ts":       decl,
+		})
+	}
+	d := Compare(
+		api("declare class ZodType {}\nexport { ZodType, ZodType as Schema };\n"),
+		api("export interface ZodType { a: string }\nexport type Schema = ZodType;\n"),
+		nil,
+	)
+	if len(d.Changes) != 1 {
+		t.Fatalf("changes = %+v", d.Changes)
+	}
+	got := strings.Join(d.Changes[0].ChangedMembers, "\n")
+	if !strings.Contains(got, "Schema: class ZodType") || strings.Contains(got, "ZodType: ") {
+		t.Fatalf("changed members = %q", got)
+	}
+}

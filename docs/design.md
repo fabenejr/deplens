@@ -107,7 +107,8 @@ internal/planner/       ops on manifests/catalog, simulate (--lockfile-only in t
 internal/registry/      npm registry client: manifests, integrity-checked tarballs
 internal/changelog/     changelog sections from tarballs, GitHub Releases, repositories
 internal/apidiff/       exported API of .d.ts files and its diff between versions
-internal/ai/            Provider interface + Gemini adapter
+internal/ai/            Provider interface + Gemini, Anthropic and OpenAI-compatible adapters
+internal/aiconfig/      chosen provider, keychain storage, browser sign-ins
 internal/explain/       evidence, the exact payload sent to a provider, cited reports
 internal/cache/         on-disk JSON cache
 internal/server/        HTTP API + embedded web assets
