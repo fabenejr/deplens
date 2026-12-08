@@ -1,0 +1,17 @@
+[project]
+name = "fixture-root"
+version = "0.1.0"
+requires-python = ">=3.10"
+dependencies = ["fixture-core"]
+
+[dependency-groups]
+dev = ["pytest>=8", "ruff"]
+
+[tool.uv.sources]
+fixture-core = { workspace = true }
+
+[tool.uv.workspace]
+members = ["packages/*"]
+
+[tool.uv]
+conflicts = [[{ package = "fixture-web" }, { package = "fixture-worker" }]]

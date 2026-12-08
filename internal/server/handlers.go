@@ -105,7 +105,7 @@ func (s *Server) overview(w http.ResponseWriter, _ *http.Request) {
 	g := st.graph
 	ov := Overview{Manager: g.Manager, LockfileVersion: g.LockfileVersion, Root: s.root}
 	info := s.eco.Info()
-	ov.Ecosystem = EcosystemInfo{ID: info.ID, Name: info.Name, Manifest: info.Manifest, Installed: info.Installed}
+	ov.Ecosystem = EcosystemInfo{ID: info.ID, Name: info.Name, Manifest: info.Manifest, Installed: info.Installed, DuplicateNote: info.DuplicateNote}
 	ov.Capabilities = s.capabilities(g.Manager)
 	packages := map[string]bool{}
 	for _, n := range g.Nodes() {
@@ -135,7 +135,7 @@ func (s *Server) overview(w http.ResponseWriter, _ *http.Request) {
 // capabilities are what the ecosystem has and this run turned on.
 func (s *Server) capabilities(manager string) Capabilities {
 	c := s.eco.Capabilities(manager)
-	out := Capabilities{Peers: c.Peers, Code: c.Code, APIDiff: c.APIDiff, Operations: []string{}}
+	out := Capabilities{Peers: c.Peers, Deprecations: c.Deprecations, Code: c.Code, APIDiff: c.APIDiff, Operations: []string{}}
 	out.Plan = c.Plan && s.plans != nil
 	out.Explain = c.Explain && out.Plan && s.plans.cfg.Explain != nil
 	if out.Plan {
@@ -180,6 +180,9 @@ func (s *Server) search(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "query too long")
 		return
 	}
+	if q != "" {
+		q = st.graph.CanonicalName(q)
+	}
 	type scored struct {
 		name  string
 		score int
@@ -221,7 +224,7 @@ func (st *state) hit(name string) SearchHit {
 // pkg returns everything the focus mode needs about one package.
 func (s *Server) pkg(w http.ResponseWriter, r *http.Request) {
 	st := s.cur()
-	name := r.URL.Query().Get("name")
+	name := st.graph.CanonicalName(r.URL.Query().Get("name"))
 	version := r.URL.Query().Get("version")
 	if name == "" || len(name) > maxQueryLen {
 		writeError(w, http.StatusBadRequest, "name is required")

@@ -1,0 +1,16 @@
+[project]
+name = "Fixture_App"
+version = "1.0.0"
+requires-python = ">=3.12"
+dependencies = ["local-lib", "iniconfig"]
+
+[project.optional-dependencies]
+all = ["fixture-app[color,web]"]
+color = ["colorama"]
+web = ["httpx[socks]"]
+
+[dependency-groups]
+test = ["fixture-app[all]", "pluggy"]
+
+[tool.uv.sources]
+local-lib = { path = "../../vendor/local-lib" }

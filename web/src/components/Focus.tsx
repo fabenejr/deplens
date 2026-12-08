@@ -35,7 +35,7 @@ export function Focus({ name, version }: { name: string; version?: string }) {
               {v}
             </Link>
           ))}
-          {d.instances.length > d.versions.length && !version && <span className="muted">{d.instances.length} copies, resolved with different peers</span>}
+          {d.instances.length > d.versions.length && !version && <span className="muted">{d.instances.length} copies, {capabilities.peers ? 'resolved with different peers' : 'from different sources'}</span>}
         </nav>
         {d.deprecated && (
           <p className="deprecation" role="note">

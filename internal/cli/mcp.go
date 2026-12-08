@@ -106,19 +106,19 @@ func newMCPServer(root string, eco ecosystem.Ecosystem) *mcp.Server {
 	run := []string{"-dir", root, "-ecosystem", info.ID}
 
 	mcp.AddTool(s, &mcp.Tool{Name: "why", Annotations: readOnly,
-		Description: "Why is an " + info.Package + " installed in this repository: every dependency chain from the workspaces to it."},
+		Description: "Why is " + article(info.Package) + " installed in this repository: every dependency chain from the workspaces to it."},
 		func(_ context.Context, _ *mcp.CallToolRequest, in packageInput) (*mcp.CallToolResult, any, error) {
 			return packageTool(eco, append([]string{"why"}, run...), in)
 		})
 	if caps.Code {
 		mcp.AddTool(s, &mcp.Tool{Name: "find_references", Annotations: readOnly,
-			Description: "Every file and line of this repository that imports an " + info.Package + ", and which symbols."},
+			Description: "Every file and line of this repository that imports " + article(info.Package) + ", and which symbols."},
 			func(_ context.Context, _ *mcp.CallToolRequest, in packageInput) (*mcp.CallToolResult, any, error) {
 				return packageTool(eco, append([]string{"refs"}, run...), in)
 			})
 	}
 	mcp.AddTool(s, &mcp.Tool{Name: "check_problems", Annotations: readOnly,
-		Description: "Dependency problems of this repository, one kind at a time."},
+		Description: problemsDescription(caps)},
 		func(_ context.Context, _ *mcp.CallToolRequest, in problemsInput) (*mcp.CallToolResult, any, error) {
 			switch in.Kind {
 			case "drift", "dupes", "peers", "undeclared":
@@ -132,12 +132,36 @@ func newMCPServer(root string, eco ecosystem.Ecosystem) *mcp.Server {
 			compared = "differences in its type declarations, filtered to what this repository imports, and "
 		}
 		mcp.AddTool(s, &mcp.Tool{Name: "explain_upgrade", Annotations: readOnly,
-			Description: "Evidence of what changes between two versions of an " + info.Package + ": " + compared + "changelog excerpts. Reads the " + info.Registry + " and GitHub."},
+			Description: "Evidence of what changes between two versions of " + article(info.Package) + ": " + compared + "changelog excerpts. Reads the " + info.Registry + " and GitHub."},
 			func(_ context.Context, _ *mcp.CallToolRequest, in upgradeInput) (*mcp.CallToolResult, any, error) {
 				return upgradeTool(eco, run, in)
 			})
 	}
 	return s
+}
+
+// article puts "a" or "an" before the name of a package.
+func article(noun string) string {
+	if strings.HasPrefix(noun, "npm") { // read letter by letter
+		return "an " + noun
+	}
+	return "a " + noun
+}
+
+// problemsDescription names the kinds an ecosystem lacks, if any.
+func problemsDescription(caps ecosystem.Capabilities) string {
+	d := "Dependency problems of this repository, one kind at a time."
+	var missing []string
+	if !caps.Peers {
+		missing = append(missing, "peers")
+	}
+	if !caps.Code {
+		missing = append(missing, "undeclared")
+	}
+	if len(missing) > 0 {
+		d += " Not available for this project: " + strings.Join(missing, ", ") + "."
+	}
+	return d
 }
 
 // argument rejects values that a command would read as a flag.

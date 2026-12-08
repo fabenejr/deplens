@@ -178,11 +178,14 @@ func runDupes(args []string, stdout, stderr io.Writer) int {
 			}
 			fmt.Fprintf(stdout, "%-40s %s\n", it.Name, strings.Join(parts, ", "))
 		}
-		peers := ""
+		peers := "."
 		if eco.Capabilities(g.Manager).Peers {
-			peers = " ×N = peer-dependency instances."
+			peers = "; ×N = peer-dependency instances."
 		}
-		fmt.Fprintf(stdout, "\n%d duplicated package(s);%s Use 'deplens why <pkg>' for chains.\n", len(items), peers)
+		fmt.Fprintf(stdout, "\n%d duplicated package(s)%s Use 'deplens why <pkg>' for chains.\n", len(items), peers)
+		if note := eco.Info().DuplicateNote; note != "" {
+			fmt.Fprintln(stdout, note)
+		}
 	})
 }
 

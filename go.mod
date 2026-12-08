@@ -3,6 +3,7 @@ module github.com/fabenejr/deplens
 go 1.27.4
 
 require (
+	github.com/BurntSushi/toml v1.6.0
 	github.com/Masterminds/semver/v3 v3.5.0
 	github.com/anthropics/anthropic-sdk-go/v2 v2.19.0
 	github.com/modelcontextprotocol/go-sdk v1.9.1

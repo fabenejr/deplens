@@ -34,16 +34,21 @@ type Info struct {
 	// PlainImport is the model.ImportKind not worth mentioning in a list of
 	// references, because it is the usual one.
 	PlainImport model.ImportKind
+	// DuplicateNote says what several versions of a package mean, when it is
+	// not that all of them are installed side by side.
+	DuplicateNote string
 }
 
 // Capabilities say which features an ecosystem has, so the CLI and the web
 // UI leave out the others.
 type Capabilities struct {
-	Peers   bool // peer dependencies
-	Code    bool // imports in the source code
-	Plan    bool // simulating and applying changes
-	Explain bool // changelog and AI summary of an upgrade
-	APIDiff bool // comparing the public API of two versions
+	Peers bool // peer dependencies
+	// Deprecations: the lockfile records deprecated versions.
+	Deprecations bool
+	Code         bool // imports in the source code
+	Plan         bool // simulating and applying changes
+	Explain      bool // changelog and AI summary of an upgrade
+	APIDiff      bool // comparing the public API of two versions
 	// Operations are the changes a plan can make.
 	Operations []planner.OpKind
 }

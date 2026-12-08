@@ -1,0 +1,46 @@
+ruff v0.17.6 (group: lint)
+fixture-app v1.0.0
+├── iniconfig v2.3.1
+├── local-lib v0.3.0
+│   └── packaging v26.4
+├── colorama v0.4.6 (extra: all)
+├── httpx[socks] v0.29.0 (extra: all)
+│   ├── anyio v4.16.0
+│   │   ├── idna v3.21
+│   │   └── typing-extensions v4.16.0
+│   ├── certifi v2026.11.20
+│   ├── httpcore v1.0.9
+│   │   ├── certifi v2026.11.20
+│   │   └── h11 v0.16.0
+│   ├── idna v3.21
+│   └── socksio v1.0.0 (extra: socks)
+├── colorama v0.4.6 (extra: color)
+├── httpx[socks] v0.29.0 (extra: web)
+│   ├── anyio v4.16.0
+│   │   ├── idna v3.21
+│   │   └── typing-extensions v4.16.0
+│   ├── certifi v2026.11.20
+│   ├── httpcore v1.0.9
+│   │   ├── certifi v2026.11.20
+│   │   └── h11 v0.16.0
+│   ├── idna v3.21
+│   └── socksio v1.0.0 (extra: socks)
+├── fixture-app[all] v1.0.0 (group: test)
+│   ├── iniconfig v2.3.1
+│   ├── local-lib v0.3.0
+│   │   └── packaging v26.4
+│   ├── colorama v0.4.6 (extra: all)
+│   ├── httpx[socks] v0.29.0 (extra: all)
+│   │   ├── anyio v4.16.0
+│   │   │   ├── idna v3.21
+│   │   │   └── typing-extensions v4.16.0
+│   │   ├── certifi v2026.11.20
+│   │   ├── httpcore v1.0.9
+│   │   │   ├── certifi v2026.11.20
+│   │   │   └── h11 v0.16.0
+│   │   ├── idna v3.21
+│   │   └── socksio v1.0.0 (extra: socks)
+│   ├── fixture-app[all] v1.0.0 (group: test) (*)
+│   └── pluggy v1.7.0 (group: test)
+└── pluggy v1.7.0 (group: test)
+(*) Package tree is a cycle and cannot be shown

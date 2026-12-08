@@ -45,6 +45,7 @@ func Why(g *model.Graph, name string, opts WhyOptions) WhyResult {
 	if opts.MaxPaths <= 0 {
 		opts.MaxPaths = 20
 	}
+	name = g.CanonicalName(name)
 	var res WhyResult
 	for _, n := range g.Nodes() {
 		if n.Kind == model.KindPackage && n.Name == name && (opts.Version == "" || n.Version == opts.Version) {
@@ -86,7 +87,8 @@ func Why(g *model.Graph, name string, opts WhyOptions) WhyResult {
 			}
 		}
 		for _, e := range g.In(p.at) {
-			if p.seen[e.From] {
+			// A dependency of an extra is only there for those who ask.
+			if p.seen[e.From] || (len(p.hops) > 0 && !p.hops[0].EnabledBy(e.Requests)) {
 				continue
 			}
 			expansions++

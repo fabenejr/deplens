@@ -4,6 +4,7 @@ import (
 	"slices"
 	"sort"
 
+	"github.com/fabenejr/deplens/internal/graph"
 	"github.com/fabenejr/deplens/internal/model"
 )
 
@@ -23,25 +24,14 @@ func installedPackages(g *model.Graph, idx *index) []InstalledPackage {
 				byLabel[t.Label()].Direct = true
 			}
 		}
-		seen := map[string]bool{ws.ID: true}
-		queue := []string{ws.ID}
-		for len(queue) > 0 {
-			id := queue[0]
-			queue = queue[1:]
-			for _, e := range g.Out(id) {
-				t := g.Node(e.To)
-				if t == nil || seen[e.To] {
-					continue
-				}
-				seen[e.To] = true
-				queue = append(queue, e.To)
-				if t.Kind != model.KindPackage {
-					continue
-				}
-				p := byLabel[t.Label()]
-				if !slices.Contains(p.Workspaces, i) {
-					p.Workspaces = append(p.Workspaces, i)
-				}
+		for _, id := range graph.Reachable(g, ws.ID) {
+			t := g.Node(id)
+			if t == nil || t.Kind != model.KindPackage {
+				continue
+			}
+			p := byLabel[t.Label()]
+			if !slices.Contains(p.Workspaces, i) {
+				p.Workspaces = append(p.Workspaces, i)
 			}
 		}
 	}

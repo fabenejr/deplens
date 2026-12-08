@@ -26,5 +26,6 @@ We record significant decisions as ADRs ([Michael Nygard's format](https://cogni
 | [0020](0020-3d-view-of-the-chain-graph.md) | 3D view of the chain graph | Accepted |
 | [0021](0021-ai-settings-in-the-web-ui.md) | AI settings in the web UI | Accepted |
 | [0022](0022-ecosystems.md) | One interface per packaging ecosystem | Accepted |
+| [0023](0023-python-and-uv-lock.md) | Python: reading uv.lock | Accepted |
 
 New ADR: copy [`template.md`](template.md) to the next number.

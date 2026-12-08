@@ -21,8 +21,8 @@ export function Overview({ overview }: { overview: OverviewData }) {
     { id: 'deprecated', count: c.deprecated, label: 'Deprecated' },
     { id: 'duplicates', count: c.duplicates, label: 'Installed twice or more' },
   ].filter((f) => f.count > 0)
-  const { peers, code } = overview.capabilities
-  const clean = [peers && 'broken peers', code && 'undeclared imports', 'version drift', 'deprecations'].filter(Boolean).join(', ')
+  const { peers, code, deprecations } = overview.capabilities
+  const clean = [peers && 'broken peers', code && 'undeclared imports', 'version drift', deprecations && 'deprecations'].filter(Boolean).join(', ')
 
   return (
     <div className="overview">
@@ -206,10 +206,11 @@ function UndeclaredSection() {
 }
 
 function DuplicatesSection() {
-  const { peers } = useEcosystem().capabilities
+  const { ecosystem, capabilities } = useEcosystem()
+  const { peers } = capabilities
   const res = useApi<DuplicateItem[]>('duplicates')
   return (
-    <Section id="duplicates" title="Installed more than once" intro={`Several versions of one package${peers ? ', or several copies of one version resolved with different peers' : ''}. Open one to see who pulls each copy in.`}>
+    <Section id="duplicates" title="Installed more than once" intro={`${ecosystem.duplicateNote ?? `Several versions of one package${peers ? ', or several copies of one version resolved with different peers' : ''}.`} Open one to see who pulls each copy in.`}>
       {res.status === 'loading' && <Loading />}
       {res.status === 'error' && <ErrorNote error={res.error} />}
       {res.status === 'ready' && (

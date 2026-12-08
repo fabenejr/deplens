@@ -78,20 +78,23 @@ func runUI(args []string, stdout, stderr io.Writer) int {
 	if src := eco.Sources(root, cache.Default(), os.Getenv("GITHUB_TOKEN")); src != nil {
 		explainCfg = &server.ExplainConfig{Sources: *src}
 	}
-	if store, err := aiconfig.Default(); err != nil {
-		fmt.Fprintf(stdout, "AI summaries are off: %v\n", err)
-	} else {
-		cfg := server.AIConfig{Store: store, Provider: *provider, Model: *modelName}
-		if !*noOpen {
-			cfg.Open = openBrowser
-		}
-		switch p, err := srv.EnableAI(cfg); {
-		case err != nil:
+	// Without evidence to summarize there is nothing for an AI to do.
+	if explainCfg != nil {
+		if store, err := aiconfig.Default(); err != nil {
 			fmt.Fprintf(stdout, "AI summaries are off: %v\n", err)
-		case p == nil:
-			fmt.Fprintln(stdout, "AI summaries are off: turn them on in the AI settings of the page, or with `deplens auth login`")
-		default:
-			fmt.Fprintf(stdout, "AI summaries: %s (%s), sent only when you ask\n", p.Name(), p.Model())
+		} else {
+			cfg := server.AIConfig{Store: store, Provider: *provider, Model: *modelName}
+			if !*noOpen {
+				cfg.Open = openBrowser
+			}
+			switch p, err := srv.EnableAI(cfg); {
+			case err != nil:
+				fmt.Fprintf(stdout, "AI summaries are off: %v\n", err)
+			case p == nil:
+				fmt.Fprintln(stdout, "AI summaries are off: turn them on in the AI settings of the page, or with `deplens auth login`")
+			default:
+				fmt.Fprintf(stdout, "AI summaries: %s (%s), sent only when you ask\n", p.Name(), p.Model())
+			}
 		}
 	}
 	srv.EnablePlanning(server.PlanConfig{

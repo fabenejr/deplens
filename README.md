@@ -31,7 +31,7 @@ You declared a few dozen packages. Your lockfile installs a thousand. deplens re
 | What changed between two versions? | "What changes in …" | `deplens explain zod` |
 | Can my AI assistant ask these? | | `deplens mcp` |
 
-Today it reads **Node.js** projects that use **pnpm** (`pnpm-lock.yaml` 9.x) or **npm** (`package-lock.json` v2 or v3), with or without workspaces, on Windows, macOS and Linux. Support for Python and Rust is planned.
+Today it reads **Node.js** projects that use **pnpm** (`pnpm-lock.yaml` 9.x) or **npm** (`package-lock.json` v2 or v3), with or without workspaces, on Windows, macOS and Linux. It also reads **Python** projects that use **uv** (`uv.lock`), for `why`, `drift`, `dupes`, the web UI and the MCP server; code references, `plan` and `explain` are not there yet. Support for Rust is planned.
 
 ## Install
 
@@ -153,7 +153,7 @@ Your package manager resolves the change in a temporary copy. You see the file d
 
 ## Command line
 
-Commands that read your project take `-dir <project>`, and the ones that print a report take `-json`. The ecosystem is detected from the lockfile; `-ecosystem node` names it.
+Commands that read your project take `-dir <project>`, and the ones that print a report take `-json`. The ecosystem is detected from the lockfile; `-ecosystem node` or `-ecosystem python` names it.
 
 | Command | What it does |
 |---|---|
@@ -336,7 +336,7 @@ Then ask, for example, "what would upgrading zod to 4 break here?". The tools (`
 
 ```mermaid
 flowchart LR
-    lock["Lockfile<br/>pnpm or npm"] --> graphm["Dependency graph<br/>typed links"]
+    lock["Lockfile<br/>pnpm, npm or uv"] --> graphm["Dependency graph<br/>typed links"]
     src["Your source files"] --> scan["Scanner<br/>imports and symbols"]
     graphm --> core["Queries<br/>why, drift, dupes, peers, refs"]
     scan --> core
@@ -372,7 +372,8 @@ The UI listens on `127.0.0.1` only and every request needs the token from the pr
 ## Not supported yet
 
 - Yarn and Bun lockfiles.
-- Python, Rust and other ecosystems: only JavaScript and TypeScript projects are read so far.
+- In Python projects: `poetry.lock`, code references (`refs`, `undeclared`), `plan` and `explain`.
+- Rust and other ecosystems.
 - Finding declared dependencies that nothing uses.
 - `overrides`, `resolutions` and named pnpm catalogs.
 - In `explain`: private registries that require authentication, `@types/*` packages and subpath exports.

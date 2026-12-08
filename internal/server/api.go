@@ -53,16 +53,21 @@ type EcosystemInfo struct {
 	Manifest string `json:"manifest"`
 	// Installed is where the package manager puts them.
 	Installed string `json:"installed"`
+	// DuplicateNote says what several versions of a package mean, when it is
+	// not that all of them are installed side by side.
+	DuplicateNote string `json:"duplicateNote,omitempty"`
 }
 
 // Capabilities say which features this run has, so the UI leaves out the
 // others.
 type Capabilities struct {
-	Peers   bool `json:"peers"`
-	Code    bool `json:"code"`
-	Plan    bool `json:"plan"`
-	Explain bool `json:"explain"`
-	APIDiff bool `json:"apiDiff"`
+	Peers bool `json:"peers"`
+	// Deprecations says whether the lockfile records deprecated versions.
+	Deprecations bool `json:"deprecations"`
+	Code         bool `json:"code"`
+	Plan         bool `json:"plan"`
+	Explain      bool `json:"explain"`
+	APIDiff      bool `json:"apiDiff"`
 	// Operations are the changes a plan can make.
 	Operations []string `json:"operations" tstype:"('update' | 'remove' | 'replace' | 'align' | 'catalog')[]"`
 }
