@@ -33,6 +33,43 @@ Works with **pnpm** (`pnpm-lock.yaml` 9.x) and **npm** (`package-lock.json` v2 o
 
 ## Install
 
+### Download a binary
+
+Each file on the [Releases](https://github.com/fabenejr/deplens/releases) page is one program with the web UI inside. You need no Go, C compiler or Node. If no release is listed there yet, [build from source](#build-from-source).
+
+| Your system | File |
+|---|---|
+| Linux x64 / arm64 | `deplens_linux_amd64.tar.gz` / `deplens_linux_arm64.tar.gz` |
+| macOS 13 or newer, Apple silicon / Intel | `deplens_darwin_arm64.tar.gz` / `deplens_darwin_amd64.tar.gz` |
+| Windows x64 | `deplens_windows_amd64.zip` |
+
+On Linux and macOS, with the file name for your system:
+
+```sh
+curl -fsSLO https://github.com/fabenejr/deplens/releases/latest/download/deplens_linux_amd64.tar.gz
+tar -xzf deplens_linux_amd64.tar.gz
+sudo install deplens_linux_amd64/deplens /usr/local/bin/deplens
+```
+
+On Windows, in PowerShell:
+
+```powershell
+Invoke-WebRequest https://github.com/fabenejr/deplens/releases/latest/download/deplens_windows_amd64.zip -OutFile deplens.zip
+Expand-Archive deplens.zip -DestinationPath .
+```
+
+Then add the `deplens_windows_amd64` folder to your `PATH`.
+
+Each release has a `checksums.txt`, and the [GitHub CLI](https://cli.github.com/) can confirm that a file was built by this repository:
+
+```sh
+gh attestation verify deplens_linux_amd64.tar.gz -R fabenejr/deplens
+```
+
+The binaries are not code-signed. If you download with a browser, Windows may ask you to confirm the first run, and macOS blocks it until you run `xattr -d com.apple.quarantine deplens`.
+
+### Build from source
+
 You need Go, a C compiler and, for the web UI, Node 22 or newer. [CONTRIBUTING](CONTRIBUTING.md) explains how to get them.
 
 ```sh
