@@ -37,7 +37,7 @@ Target: developers and platform teams maintaining JS/TS monorepos (pnpm or npm w
 
 | Flow | Entry point | Output |
 |---|---|---|
-| "What is wrong with my deps?" | `npx deplens` → dashboard | Drift, duplicates, peer issues, outdated |
+| "What is wrong with my deps?" | `deplens ui` → install map and findings | Declared vs transitive packages; drift, duplicates, peer issues, deprecations |
 | "Why is X here?" | Click X / `deplens why X` | Paths to workspaces, edge types, versions |
 | "Where do I use X?" | Focus mode on X | Files + imported symbols per workspace |
 | "What if I update X to v4?" | Action → plan | Impact set: lockfile diff, peer breaks, API diff for used symbols, AI summary |

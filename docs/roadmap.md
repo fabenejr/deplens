@@ -24,6 +24,8 @@ See [ADR-0012](adr/0012-incremental-milestones.md) for the rationale.
 - [x] UI embedded with `go:embed` behind the `embedui` build tag; Go-only builds serve a placeholder
 - [x] Go → TypeScript type generation (tygo), checked in CI
 - [x] Problems dashboard (drift, broken peers, duplicates, deprecated) and focus mode (chains graph, dependents, dependencies, peers, edge-kind filters)
+- [x] Install map on the overview (every installed package, declared or transitive, filtered by workspace); light and dark themes
+- [x] Chain graph: full screen, path highlighting and an optional 3D view ([ADR-0020](adr/0020-3d-view-of-the-chain-graph.md))
 
 ## M3 — Code references + npm  ✅ done
 - [x] Scanner wired into the graph: every import resolved to the exact installed instance of its workspace ([ADR-0015](adr/0015-resolving-code-references.md))

@@ -1,6 +1,7 @@
 import { useApi } from '../api/client'
 import type { DeprecatedItem, DriftItem, DuplicateItem, Overview as OverviewData, PeerIssue, UndeclaredItem } from '../api/types'
 import { Resolving, usePlanStart } from './Change'
+import { InstallMap } from './InstallMap'
 import { KindMark } from './kinds'
 import { Link, PackageLink } from './Link'
 import { ErrorNote, Loading } from './Status'
@@ -9,51 +10,46 @@ function plural(n: number, one: string, many: string) {
   return `${n} ${n === 1 ? one : many}`
 }
 
-/** The landing view answers "what is wrong?" before "what exists?" (ADR-0009). */
+/** The landing view shows what is installed, then what is wrong with it (ADR-0009). */
 export function Overview({ overview }: { overview: OverviewData }) {
   const c = overview.counts
-  const problems = c.drift + c.duplicates + c.peers + c.deprecated + c.undeclared
+  const findings = [
+    { id: 'peers', count: c.peers, label: 'Broken peers' },
+    { id: 'undeclared', count: c.undeclared, label: 'Undeclared imports' },
+    { id: 'drift', count: c.drift, label: 'Version drift' },
+    { id: 'deprecated', count: c.deprecated, label: 'Deprecated' },
+    { id: 'duplicates', count: c.duplicates, label: 'Installed twice or more' },
+  ].filter((f) => f.count > 0)
+
   return (
     <div className="overview">
-      <header className="summary">
-        <p className="summary-scope">
-          {plural(c.workspaces, 'workspace', 'workspaces')} install {plural(c.packages, 'package', 'packages')}
-          {c.instances > c.packages ? ` (${c.instances} copies)` : ''} through {plural(c.edges, 'dependency', 'dependencies')}
-          {overview.codeScanned ? `; ${plural(c.sourceFiles, 'source file imports', 'source files import')} them.` : '.'}
-        </p>
-        <h1>{problems === 0 ? 'Nothing needs attention.' : <ProblemSentence counts={c} />}</h1>
-      </header>
-
-      {c.drift > 0 && <DriftSection manager={overview.manager} />}
-      {c.peers > 0 && <PeersSection />}
-      {c.undeclared > 0 && <UndeclaredSection />}
-      {c.duplicates > 0 && <DuplicatesSection />}
-      {c.deprecated > 0 && <DeprecatedSection />}
+      <InstallMap overview={overview} />
+      <div className="page findings">
+        <nav className="findings-index" aria-label="Findings">
+          <h2>{findings.length === 0 ? 'Nothing needs attention.' : 'Needs attention'}</h2>
+          {findings.length > 0 && (
+            <ul>
+              {findings.map((f) => (
+                <li key={f.id}>
+                  <a href={`#${f.id}`}>
+                    <span className="findings-count">{f.count}</span>
+                    {f.label}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          )}
+        </nav>
+        <div className="findings-list">
+          {findings.length === 0 && <p className="muted">No broken peers, undeclared imports, version drift, deprecations or duplicates. Search for a package to see why it is installed.</p>}
+          {c.peers > 0 && <PeersSection />}
+          {c.undeclared > 0 && <UndeclaredSection />}
+          {c.drift > 0 && <DriftSection manager={overview.manager} />}
+          {c.deprecated > 0 && <DeprecatedSection />}
+          {c.duplicates > 0 && <DuplicatesSection />}
+        </div>
+      </div>
     </div>
-  )
-}
-
-/** "1 package drifts across workspaces, 3 are installed more than once and …" — only non-zero problems. */
-function ProblemSentence({ counts: c }: { counts: OverviewData['counts'] }) {
-  const parts: { anchor: string; text: string; rest: string }[] = []
-  if (c.drift) parts.push({ anchor: 'drift', text: `${c.drift} ${c.drift === 1 ? 'package drifts' : 'packages drift'}`, rest: ' across workspaces' })
-  if (c.peers) parts.push({ anchor: 'peers', text: `${c.peers} peer ${c.peers === 1 ? 'requirement is' : 'requirements are'} broken`, rest: '' })
-  if (c.undeclared) parts.push({ anchor: 'undeclared', text: `${c.undeclared} ${c.undeclared === 1 ? 'package is' : 'packages are'} imported without being declared`, rest: '' })
-  if (c.duplicates) parts.push({ anchor: 'duplicates', text: `${c.duplicates} ${c.duplicates === 1 ? 'package is' : 'packages are'} installed more than once`, rest: '' })
-  if (c.deprecated) parts.push({ anchor: 'deprecated', text: `${c.deprecated} ${c.deprecated === 1 ? 'package is' : 'packages are'} deprecated`, rest: '' })
-  return (
-    <>
-      {parts.map((p, i) => (
-        <span key={p.anchor}>
-          {i > 0 && (i === parts.length - 1 ? ' and ' : ', ')}
-          <a href={`#${p.anchor}`} className="count count-bad">
-            {p.text}
-          </a>
-          {p.rest}
-        </span>
-      ))}
-      .
-    </>
   )
 }
 

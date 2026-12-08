@@ -124,6 +124,20 @@ type SearchHit struct {
 	Direct    bool     `json:"direct"` // a direct dependency of some workspace
 }
 
+// InstalledPackage is returned in a list by GET /api/packages: one
+// name@version of the lockfile, for the map of everything installed.
+type InstalledPackage struct {
+	Name    string `json:"name"`
+	Version string `json:"version"`
+	// Direct is true when some workspace declares this version.
+	Direct bool `json:"direct"`
+	// Problems names the findings that involve this package.
+	Problems []string `json:"problems" tstype:"('drift' | 'duplicate' | 'peer' | 'deprecated' | 'undeclared')[]"`
+	// Workspaces are the indexes, into Overview.Workspaces, of the
+	// workspaces that end up installing it.
+	Workspaces []int `json:"workspaces"`
+}
+
 // Chain is a path from a workspace down to the focused package.
 type Chain struct {
 	Workspace string    `json:"workspace"`

@@ -12,52 +12,40 @@ export function App() {
   const route = useRoute()
   const overview = useApi<OverviewData>('overview')
 
+  const repo = overview.status === 'ready' ? overview.data.root.split(/[\\/]/).filter(Boolean).pop() : undefined
+
   return (
-    <div className="shell">
-      <aside className="rail">
+    <>
+      <header className="bar">
         <Link to={{ view: 'overview' }} className="brand">
           deplens
         </Link>
         {overview.status === 'ready' && (
           <p className="repo" title={overview.data.root}>
-            {overview.data.root.split(/[\\/]/).filter(Boolean).pop()}
-            <span className="muted">
-              {' '}
-              {overview.data.manager} lockfile {overview.data.lockfileVersion}
-            </span>
+            {repo} <span>{overview.data.manager}</span>
           </p>
         )}
         <Search />
-        {overview.status === 'ready' && (
-          <nav aria-label="Workspaces" className="workspaces">
-            <h2>Workspaces</h2>
-            <ul>
-              {overview.data.workspaces.map((w) => (
-                <li key={w.id}>
-                  <span className="workspace-name">{w.label}</span>
-                  <span className="muted">{w.path === '.' ? 'root' : w.path}</span>
-                  <span className="muted direct" title="Direct dependencies">
-                    {w.direct}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </nav>
-        )}
-      </aside>
+      </header>
 
-      <main className="main">
-        {overview.status === 'loading' && <Loading />}
-        {overview.status === 'error' && <ErrorNote error={overview.error} />}
-        {overview.status === 'ready' &&
-          (route.view === 'package' ? (
+      <main>
+        {overview.status !== 'ready' ? (
+          <div className="page">
+            {overview.status === 'loading' && <Loading />}
+            {overview.status === 'error' && <ErrorNote error={overview.error} />}
+          </div>
+        ) : route.view === 'package' ? (
+          <div className="page">
             <Focus key={route.name + (route.version ?? '')} name={route.name} version={route.version} />
-          ) : route.view === 'plan' ? (
+          </div>
+        ) : route.view === 'plan' ? (
+          <div className="page">
             <PlanView key={route.id} id={route.id} />
-          ) : (
-            <Overview overview={overview.data} />
-          ))}
+          </div>
+        ) : (
+          <Overview overview={overview.data} />
+        )}
       </main>
-    </div>
+    </>
   )
 }

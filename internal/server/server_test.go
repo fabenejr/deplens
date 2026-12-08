@@ -3,6 +3,7 @@ package server
 import (
 	"encoding/json"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -197,5 +198,34 @@ func TestPackage(t *testing.T) {
 		if _, code := get[PackageDetail](t, s, target); code != want {
 			t.Errorf("%s: code = %d, want %d", target, code, want)
 		}
+	}
+}
+
+func TestInstalledPackages(t *testing.T) {
+	s := newTestServer(t)
+	ov, _ := get[Overview](t, s, "/api/overview")
+	all, _ := get[[]InstalledPackage](t, s, "/api/packages")
+	if len(all) != ov.Counts.Packages {
+		t.Fatalf("packages = %d, overview counts %d", len(all), ov.Counts.Packages)
+	}
+	by := map[string]InstalledPackage{}
+	for _, p := range all {
+		by[p.Name+"@"+p.Version] = p
+		if len(p.Workspaces) == 0 {
+			t.Errorf("%s@%s: no workspace installs it", p.Name, p.Version)
+		}
+	}
+	hooks := by["@testing-library/react-hooks@8.0.1"]
+	if !hooks.Direct || !slices.Contains(hooks.Problems, "peer") {
+		t.Errorf("react-hooks = %+v", hooks)
+	}
+	transitive := 0
+	for _, p := range all {
+		if !p.Direct {
+			transitive++
+		}
+	}
+	if transitive == 0 || transitive == len(all) {
+		t.Errorf("transitive = %d of %d", transitive, len(all))
 	}
 }

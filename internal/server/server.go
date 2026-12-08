@@ -72,6 +72,7 @@ func (s *Server) Handler() http.Handler {
 	api.HandleFunc("GET /api/deprecated", s.deprecated)
 	api.HandleFunc("GET /api/undeclared", s.undeclared)
 	api.HandleFunc("GET /api/search", s.search)
+	api.HandleFunc("GET /api/packages", s.packages)
 	api.HandleFunc("GET /api/package", s.pkg)
 	api.HandleFunc("POST /api/plans", requireWrite(s.createPlan))
 	api.HandleFunc("GET /api/plans/{id}", s.getPlan)

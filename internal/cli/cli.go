@@ -11,8 +11,9 @@ import (
 	"strings"
 )
 
-// Version is set at build time via -ldflags "-X .../internal/cli.Version=...".
-var Version = "dev"
+// Version is the release being built. A release build may override it with
+// -ldflags "-X .../internal/cli.Version=...".
+var Version = "0.0.1"
 
 const usage = `deplens — see, explain and manage your Node.js dependencies
 

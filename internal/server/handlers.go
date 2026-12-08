@@ -28,6 +28,8 @@ type index struct {
 	byName map[string][]*model.Node
 	names  []string
 	direct map[string]bool
+	// installed is every name@version, ordered by name then version.
+	installed []InstalledPackage
 }
 
 func buildIndex(g *model.Graph, code *refs.Index) *index {
@@ -89,7 +91,13 @@ func buildIndex(g *model.Graph, code *refs.Index) *index {
 			})
 		}
 	}
+	idx.installed = installedPackages(g, idx)
 	return idx
+}
+
+func (s *Server) packages(w http.ResponseWriter, _ *http.Request) {
+	st := s.cur()
+	writeJSON(w, nonNil(st.idx.installed))
 }
 
 func (s *Server) overview(w http.ResponseWriter, _ *http.Request) {
