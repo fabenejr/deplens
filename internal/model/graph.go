@@ -3,7 +3,11 @@
 // See docs/adr/0004-lockfile-adapters-normalized-model.md.
 package model
 
-import "sort"
+import (
+	"slices"
+	"sort"
+	"strings"
+)
 
 // NodeKind distinguishes workspaces (your packages) from installed packages.
 type NodeKind string
@@ -75,6 +79,22 @@ type Edge struct {
 	// Specifier is the requested range as written in the manifest. Only known
 	// for workspace edges.
 	Specifier string `json:"specifier,omitempty"`
+	// Extra names the extras of From (comma-separated) this dependency
+	// belongs to: it exists only for dependents that ask for one of them.
+	// Empty for a dependency that is always there.
+	Extra string `json:"extra,omitempty"`
+	// Requests names the extras of To (comma-separated) this edge asks for.
+	Requests string `json:"requests,omitempty"`
+}
+
+// EnabledBy reports whether e exists for a dependent that asks for requests
+// (Edge.Requests) from e.From.
+func (e Edge) EnabledBy(requests string) bool {
+	if e.Extra == "" {
+		return true
+	}
+	asked := strings.Split(requests, ",")
+	return slices.ContainsFunc(strings.Split(e.Extra, ","), func(x string) bool { return slices.Contains(asked, x) })
 }
 
 // Graph is a normalized dependency graph. Build it with AddNode/AddEdge.
@@ -85,11 +105,25 @@ type Graph struct {
 	LockfileVersion string `json:"lockfileVersion"`
 	// Versions orders and matches this ecosystem's versions; set by the adapter.
 	Versions Versions `json:"-"`
+	// Names normalizes a package name as typed into the form nodes carry;
+	// nil when names are compared as written.
+	Names func(string) string `json:"-"`
+	// Forks says that the lockfile resolves for several environments at
+	// once, so two versions in one workspace are alternatives.
+	Forks bool `json:"-"`
 
 	nodes map[string]*Node
 	edges []Edge
 	out   map[string][]int
 	in    map[string][]int
+}
+
+// CanonicalName is name in the form nodes carry.
+func (g *Graph) CanonicalName(name string) string {
+	if g.Names == nil {
+		return name
+	}
+	return g.Names(name)
 }
 
 // NewGraph returns an empty graph.

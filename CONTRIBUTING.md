@@ -26,6 +26,16 @@ make ui                       # web UI + binary with the UI embedded
 make types                    # regenerate web/src/api/types.ts after changing internal/server/api.go
 ```
 
+### Python and Rust fixtures
+
+Neither toolchain is needed to build or test deplens. To change the uv fixtures, lock them with `uv lock --no-build`, which runs no package's code, and save what uv itself reports next to each:
+
+```sh
+uv tree --frozen --universal --all-groups --no-dedupe > uv-tree.txt
+```
+
+The Cargo fixtures are described in [their README](internal/lockfile/cargo/testdata/README.md).
+
 ### Working on the web UI
 
 Run the API and the Vite dev server side by side; Vite proxies `/api` to the Go server:
@@ -40,7 +50,7 @@ Open `http://localhost:5173/#token=<token from the first command>`. Never hand-w
 ## Architecture rules
 
 - `internal/model` is the domain; it imports nothing from deplens.
-- What differs between Node.js and another packaging ecosystem goes behind `internal/ecosystem.Ecosystem` ([ADR-0022](docs/adr/0022-ecosystems.md)). `internal/graph` and `internal/server` must not import an ecosystem's packages; features an ecosystem lacks are declared in its capabilities.
+- What differs between one packaging ecosystem and another goes behind `internal/ecosystem.Ecosystem` ([ADR-0022](docs/adr/0022-ecosystems.md)). `internal/graph` and `internal/server` must not import an ecosystem's packages; features an ecosystem lacks are declared in its capabilities.
 - Formats and external systems (lockfiles, package-manager CLIs, LLM providers, changelog sources) are adapters behind interfaces declared by their consumer.
 - `cmd/` only wires; `internal/cli` only parses flags and renders.
 - Everything except AI must be deterministic and covered by tests. Prefer table-driven tests and real-world fixtures.

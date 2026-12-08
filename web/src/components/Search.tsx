@@ -3,7 +3,7 @@ import { api } from '../api/client'
 import type { SearchHit } from '../api/types'
 import { navigate } from '../route'
 
-export function Search() {
+export function Search({ example }: { example?: string }) {
   const [q, setQ] = useState('')
   const [hits, setHits] = useState<SearchHit[]>([])
   const [active, setActive] = useState(0)
@@ -67,7 +67,7 @@ export function Search() {
         id={`${listId}-input`}
         ref={input}
         type="search"
-        placeholder="Find a package, like react"
+        placeholder={example ? `Find a package, like ${example}` : 'Find a package'}
         value={q}
         autoComplete="off"
         spellCheck={false}

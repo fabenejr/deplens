@@ -5,9 +5,13 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Sponsor](https://img.shields.io/badge/sponsor-GitHub%20Sponsors-ea4aaa?logo=githubsponsors&logoColor=white)](https://github.com/sponsors/fabenejr)
 
+[![Node.js: pnpm and npm](https://img.shields.io/badge/Node.js-pnpm%20%7C%20npm-5FA04E?logo=nodedotjs&logoColor=white)](#ecosystems)
+[![Python: uv](https://img.shields.io/badge/Python-uv-3776AB?logo=python&logoColor=white)](#ecosystems)
+[![Rust: Cargo](https://img.shields.io/badge/Rust-Cargo-000000?logo=rust&logoColor=white)](#ecosystems)
+
 **See why every package is in your project, where your code uses it, and what changing it would break.**
 
-You declared a few dozen packages. Your lockfile installs a thousand. deplens reads your lockfile and your source code and shows the difference, on your machine, in the browser or in the terminal.
+You declared a few dozen packages. Your lockfile installs a thousand. deplens reads your lockfile (and, in Node.js projects, your source code) and shows the difference, on your machine, in the browser or in the terminal.
 
 <p align="center">
   <a href="#the-chain-graph-in-2d-3d-and-full-screen"><img src="docs/images/graph-3d.gif" width="960" alt="The 3D chain graph turning, then lighting up the paths that go through next on the way to react"></a>
@@ -17,7 +21,7 @@ You declared a few dozen packages. Your lockfile installs a thousand. deplens re
 
 > **Version 0.0.1, early stage.** No release is published yet, so you [build it from source](#install). See the [changelog](CHANGELOG.md) and the [roadmap](docs/roadmap.md).
 
-**Contents:** [Features](#features) · [Install](#install) · [How to use it](#how-to-use-it) · [The web UI](#the-web-ui) · [Command line](#command-line) · [AI (optional)](#ai-optional) · [How it works](#how-it-works) · [Privacy](#what-leaves-your-machine)
+**Contents:** [Features](#features) · [Ecosystems](#ecosystems) · [Install](#install) · [How to use it](#how-to-use-it) · [The web UI](#the-web-ui) · [Command line](#command-line) · [AI (optional)](#ai-optional) · [How it works](#how-it-works) · [Privacy](#what-leaves-your-machine)
 
 ## Features
 
@@ -31,7 +35,21 @@ You declared a few dozen packages. Your lockfile installs a thousand. deplens re
 | What changed between two versions? | "What changes in …" | `deplens explain zod` |
 | Can my AI assistant ask these? | | `deplens mcp` |
 
-Today it reads **Node.js** projects that use **pnpm** (`pnpm-lock.yaml` 9.x) or **npm** (`package-lock.json` v2 or v3), with or without workspaces, on Windows, macOS and Linux. It also reads **Rust** projects (`Cargo.lock`) for `why`, `drift`, `dupes`, the web UI and the MCP server, without needing Cargo; code references, change previews and `explain` are not there for Rust yet. Support for Python is planned.
+The examples in this table are for Node.js. Not every question can be answered for every language yet.
+
+## Ecosystems
+
+| | ![Node.js](https://img.shields.io/badge/-Node.js-5FA04E?logo=nodedotjs&logoColor=white) | ![Python](https://img.shields.io/badge/-Python-3776AB?logo=python&logoColor=white) | ![Rust](https://img.shields.io/badge/-Rust-000000?logo=rust&logoColor=white) |
+|---|---|---|---|
+| Reads | `pnpm-lock.yaml` 9.x, `package-lock.json` v2 and v3 | `uv.lock` | `Cargo.lock` and `Cargo.toml` |
+| `-ecosystem` | `node` | `python` | `rust` |
+| `why`, `drift`, `dupes`, web UI, MCP | yes | yes | yes |
+| `peers` | yes | no such thing | no such thing |
+| `refs`, `undeclared`, `scan` | yes | not yet | not yet |
+| `plan` (preview and apply a change) | yes | not yet | not yet |
+| `explain` an upgrade | yes | not yet | not yet |
+
+All three work with or without workspaces, on Windows, macOS and Linux. **Python and Rust support only reads** for now: nothing is written, and neither uv nor Cargo is needed or run. Details in [ADR-0023](docs/adr/0023-python-and-uv-lock.md) (Python) and [ADR-0024](docs/adr/0024-reading-cargo-projects.md) (Rust).
 
 ## Install
 
@@ -95,7 +113,7 @@ If you only want the terminal commands, `go build -o bin/ ./cmd/deplens` is enou
 
 ## How to use it
 
-1. **Open your project.** Point `-dir` at the folder that has the lockfile. Without `-dir`, deplens uses the current folder.
+1. **Open your project.** Point `-dir` at the folder that has the lockfile (`pnpm-lock.yaml`, `package-lock.json`, `uv.lock` or `Cargo.lock`). Without `-dir`, deplens uses the current folder.
 
    ```sh
    deplens ui -dir path/to/your/project
@@ -109,8 +127,8 @@ If you only want the terminal commands, `go build -o bin/ ./cmd/deplens` is enou
    ```
 
 2. **Read the overview.** The map shows how much you declared and how much came along. "Needs attention" lists what is broken or inconsistent.
-3. **Open a package.** Click a square or a finding, or press `/` and type a name. You see why it is installed and which lines of your code import it.
-4. **Preview a change.** Choose update, remove, replace or align. Nothing is written until you apply it.
+3. **Open a package.** Click a square or a finding, or press `/` and type a name. You see why it is installed and, in Node.js projects, which lines of your code import it.
+4. **Preview a change** (Node.js). Choose update, remove, replace or align. Nothing is written until you apply it.
 5. **Apply it, then install.** deplens commits the change on a new git branch. Running `install` is up to you.
 
 `deplens` with no command is the same as `deplens ui`. The `ui` command also takes `-port`, `-no-open` (don't open the browser), `-no-code` (skip reading your source files), `-provider` and `-model`.
@@ -125,14 +143,14 @@ One square for every installed package: the ones your workspaces declare come fi
 
 ### A package
 
-One sentence says whether you asked for it. The graph shows every chain that pulls it in, with each link typed as dependency, dev dependency, peer or optional.
+One sentence says whether you asked for it. The graph shows every chain that pulls it in, with each link typed: dependency, dev dependency or optional, plus peer in Node.js and build in Rust.
 
 ![The package page for react: which workspaces declare it and the graph of every chain that pulls it in](docs/images/package.png)
 
 ### The chain graph, in 2D, 3D and full screen
 
 - **Follow a path:** point at a name and everything that is not on its chains fades out.
-- **Filter:** switch dependency, dev dependency, peer and optional links on and off.
+- **Filter:** switch each type of link on and off.
 - **Move around:** click a package to open it.
 - **3D:** drag to turn, scroll to zoom. Moving dots show the direction from your workspace to the package.
 - **Full screen:** for large graphs. Press `Esc` to leave.
@@ -153,7 +171,17 @@ Your package manager resolves the change in a temporary copy. You see the file d
 
 ## Command line
 
-Commands that read your project take `-dir <project>`, and the ones that print a report take `-json`. The ecosystem is detected from the lockfile; `-ecosystem node` names it.
+Commands that read your project take `-dir <project>`, and the ones that print a report take `-json`. The [ecosystem](#ecosystems) is detected from the lockfile; `-ecosystem node`, `python` or `rust` names it. A folder with lockfiles of more than one is read one ecosystem at a time, and deplens says which:
+
+```text
+$ deplens drift
+deplens: found lockfiles of rust, python; reading rust (choose with -ecosystem)
+…
+
+$ deplens drift -ecosystem python
+typing-extensions  (4.12.2 ≠ 4.16.0)
+…
+```
 
 | Command | What it does |
 |---|---|
@@ -173,7 +201,9 @@ Commands that read your project take `-dir <project>`, and the ones that print a
 
 ### Examples
 
-These are real outputs from a small pnpm monorepo, shortened where marked with `…`.
+These are real outputs from the small test projects in this repository, shortened where marked with `…`. You can run them from a clone with `-dir internal/lockfile/pnpm/testdata/workspace`, `-dir internal/lockfile/uv/testdata/workspace` or `-dir internal/lockfile/cargo/testdata/workspace`.
+
+#### Node.js (a pnpm monorepo)
 
 **Why is react here?**
 
@@ -210,8 +240,9 @@ apps/web/src/page.tsx  (@fixture/web)
 $ deplens dupes
 encodeurl                                1.0.4, 2.0.3
 ms                                       2.0.0, 2.1.3
+zod                                      3.23.8, 3.24.1
 
-2 duplicated package(s); ×N = peer-dependency instances. Use 'deplens why <pkg>' for chains.
+3 duplicated package(s); ×N = peer-dependency instances. Use 'deplens why <pkg>' for chains.
 
 $ deplens peers
 INVALID @testing-library/react-hooks@8.0.1: needs react ^16.9.0 || ^17.0.0, found 19.1.0
@@ -226,15 +257,77 @@ INVALID @testing-library/react-hooks@8.0.1: needs react-dom ^16.9.0 || ^17.0.0, 
 
 ```text
 $ deplens undeclared
-@fixture/web   clsx       installed elsewhere, works only if hoisted, 1 file(s), first at apps/web/src/page.tsx:7
-@fixture/web   left-pad   not installed, 1 file(s), first at apps/web/src/page.tsx:9
+@fixture/web             clsx                             installed elsewhere, works only if hoisted, 1 file(s), first at apps/web/src/page.tsx:7
+@fixture/web             left-pad                         not installed, 1 file(s), first at apps/web/src/page.tsx:9
 
 2 undeclared import(s): add them to the workspace's package.json
 ```
 
+#### Python (a uv workspace)
+
+Names are matched as PyPI does, so `PyYAML` finds `pyyaml`. A dependency that belongs to an extra appears only under those who ask for it, as in `uv tree`: `fixture-worker` uses `fixture-core` too, but not its extra.
+
+```text
+$ deplens why socksio
+socksio@1.0.0
+direct dependents (1): httpx@0.29.0 [optional]
+
+chains from workspaces:
+fixture-core → httpx@0.29.0 [optional] → socksio@1.0.0 [optional]
+fixture-web → fixture-core [prod] → httpx@0.29.0 [optional] → socksio@1.0.0 [optional]
+
+$ deplens drift
+typing-extensions  (4.12.2 ≠ 4.16.0)
+  fixture-web                  4.12.2       ==4.12.2  [prod]
+  fixture-worker               4.16.0       >=4.13  [prod]
+
+1 package(s) with drift
+
+$ deplens dupes
+anyio                                    4.14.2, 4.16.0
+networkx                                 3.3, 3.7
+typing-extensions                        4.12.2, 4.16.0
+
+3 duplicated package(s); Use 'deplens why <pkg>' for chains.
+An environment holds one version of a package: several versions in uv.lock are for different platforms, Python versions, or extras and groups that cannot be installed together.
+```
+
+#### Rust (a Cargo workspace)
+
+Renamed dependencies and build dependencies are shown as such.
+
+```text
+$ deplens why log
+log@0.3.9
+log@0.4.22
+direct dependents (4): codegen@0.1.0 [prod], testkit@0.2.0 [prod], app [prod], engine [prod]
+
+chains from workspaces:
+app → old_log (alias of log@0.3.9) [prod]
+app → log@0.4.22 [prod]
+engine → log@0.4.22 [prod]
+app → codegen@0.1.0 [build] → log@0.3.9 [prod]
+…
+
+$ deplens drift
+log  (0.3.9 ≠ 0.4.22)
+  app                          0.4.22       0.4  [prod]
+  app                          0.3.9        0.3  [prod]
+  engine                       0.4.22       0.4  [prod]
+
+1 package(s) with drift
+```
+
+What a language cannot answer yet says so:
+
+```text
+$ deplens plan remove log
+deplens: plan: not available for Rust projects
+```
+
 ### In CI
 
-`drift`, `dupes`, `peers` and `undeclared` accept `-check`, which exits with status 1 when they find something:
+`drift`, `dupes`, `peers` and `undeclared` accept `-check`, which exits with status 1 when they find something. In Python and Rust projects use `drift` and `dupes`:
 
 ```yaml
 - run: deplens drift -check && deplens peers -check && deplens undeclared -check
@@ -242,7 +335,7 @@ $ deplens undeclared
 
 ### Change dependencies safely
 
-deplens previews first and writes only when you say so.
+For Node.js projects. deplens previews first and writes only when you say so.
 
 ```sh
 deplens plan update next              # no range given: ^latest from the registry
@@ -280,6 +373,8 @@ Nothing was written. Run again with -apply to commit this on a new branch.
 Preview runs your package manager with install scripts off, so it must be installed and working. Apply needs a clean git tree, creates a new branch and commits the manifests and the lockfile with your hooks. Your current branch is not touched. deplens never runs `install`, because installing runs package scripts. Details in [ADR-0016](docs/adr/0016-planning-and-applying-changes.md).
 
 ### Understand an upgrade
+
+For Node.js projects.
 
 ```sh
 deplens explain zod -no-ai            # installed version to latest: API changes and release notes
@@ -330,14 +425,14 @@ For apps configured with JSON:
 { "mcpServers": { "deplens": { "command": "/path/to/deplens", "args": ["mcp", "-dir", "/path/to/project"] } } }
 ```
 
-Then ask, for example, "what would upgrading zod to 4 break here?". The tools (`why`, `find_references`, `check_problems`, `explain_upgrade`) only read ([ADR-0019](docs/adr/0019-mcp-server-and-chatgpt-sign-in.md)).
+Then ask, for example, "what would upgrading zod to 4 break here?". The tools only read: `why` and `check_problems` everywhere, plus `find_references` and `explain_upgrade` in Node.js projects ([ADR-0019](docs/adr/0019-mcp-server-and-chatgpt-sign-in.md)).
 
 ## How it works
 
 ```mermaid
 flowchart LR
-    lock["Lockfile<br/>pnpm or npm"] --> graphm["Dependency graph<br/>typed links"]
-    src["Your source files"] --> scan["Scanner<br/>imports and symbols"]
+    lock["Lockfile<br/>pnpm, npm, uv or Cargo"] --> graphm["Dependency graph<br/>typed links"]
+    src["Your source files<br/>JavaScript and TypeScript"] --> scan["Scanner<br/>imports and symbols"]
     graphm --> core["Queries<br/>why, drift, dupes, peers, refs"]
     scan --> core
     core --> cli["Terminal"]
@@ -349,11 +444,11 @@ flowchart LR
     explain -. "only if you ask" .-> ai["AI provider"]
 ```
 
-1. **Read the lockfile.** One adapter per format turns it into the same graph: workspaces, packages and links marked as dependency, dev, peer or optional. Nothing is installed or resolved again.
-2. **Read your code.** A [tree-sitter](https://tree-sitter.github.io/) scanner finds `import`, `require` and dynamic imports with the symbols they use, and matches them to the graph.
+1. **Read the lockfile.** One adapter per format turns it into the same graph: workspaces, packages and links marked as dependency, dev, peer, optional or build. Nothing is installed or resolved again.
+2. **Read your code** (Node.js). A [tree-sitter](https://tree-sitter.github.io/) scanner finds `import`, `require` and dynamic imports with the symbols they use, and matches them to the graph.
 3. **Answer.** The terminal, the web UI and the MCP server ask the same queries, so they agree.
-4. **Simulate changes.** Instead of guessing how versions resolve, deplens edits a temporary copy and lets your package manager do it ([ADR-0010](docs/adr/0010-simulate-with-package-manager.md)).
-5. **Explain upgrades.** It downloads both versions from the registry, compares their type declarations and gathers release notes. AI only reads that evidence ([ADR-0006](docs/adr/0006-deterministic-impact-set-optional-ai.md)).
+4. **Simulate changes** (Node.js). Instead of guessing how versions resolve, deplens edits a temporary copy and lets your package manager do it ([ADR-0010](docs/adr/0010-simulate-with-package-manager.md)).
+5. **Explain upgrades** (Node.js). It downloads both versions from the registry, compares their type declarations and gathers release notes. AI only reads that evidence ([ADR-0006](docs/adr/0006-deterministic-impact-set-optional-ai.md)).
 
 It is a single Go program with the React interface embedded in it. The code layout is in the [design document](docs/design.md).
 
@@ -372,7 +467,9 @@ The UI listens on `127.0.0.1` only and every request needs the token from the pr
 ## Not supported yet
 
 - Yarn and Bun lockfiles.
-- Python and other ecosystems. For Rust: `refs`, `undeclared`, `plan` and `explain`.
+- In Python and Rust projects: code references (`refs`, `undeclared`, `scan`), `plan` and `explain`.
+- `poetry.lock`, `requirements.txt` and Cargo projects without a committed `Cargo.lock`.
+- Other ecosystems.
 - Finding declared dependencies that nothing uses.
 - `overrides`, `resolutions` and named pnpm catalogs.
 - In `explain`: private registries that require authentication, `@types/*` packages and subpath exports.

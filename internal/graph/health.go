@@ -1,6 +1,7 @@
 package graph
 
 import (
+	"slices"
 	"sort"
 
 	"github.com/fabenejr/deplens/internal/model"
@@ -27,12 +28,18 @@ type DriftItem struct {
 // versions — the main thing to align in a monorepo.
 func Drift(g *model.Graph) []DriftItem {
 	byName := map[string][]Usage{}
+	// sets holds the versions each workspace resolves a package to.
+	sets := map[string]map[string][]string{}
 	for _, ws := range g.Workspaces() {
 		for _, e := range g.Out(ws.ID) {
 			t := g.Node(e.To)
 			if t == nil || t.Kind != model.KindPackage {
 				continue
 			}
+			if sets[t.Name] == nil {
+				sets[t.Name] = map[string][]string{}
+			}
+			sets[t.Name][ws.ID] = append(sets[t.Name][ws.ID], t.Version)
 			byName[t.Name] = append(byName[t.Name], Usage{
 				Workspace: ws.Label(), Version: t.Version, Specifier: e.Specifier, Kind: e.Kind, Alias: e.Alias,
 			})
@@ -41,12 +48,29 @@ func Drift(g *model.Graph) []DriftItem {
 	var items []DriftItem
 	for name, usages := range byName {
 		versions := distinct(g, usages, func(u Usage) string { return u.Version })
-		if len(versions) > 1 {
+		// With forks, every workspace resolving the same set of versions is
+		// not drift: they differ between environments, not between them.
+		if len(versions) > 1 && (!g.Forks || differ(sets[name])) {
 			items = append(items, DriftItem{Name: name, Versions: versions, Usages: usages})
 		}
 	}
 	sort.Slice(items, func(i, j int) bool { return items[i].Name < items[j].Name })
 	return items
+}
+
+// differ reports whether two workspaces resolve different sets of versions.
+func differ(byWorkspace map[string][]string) bool {
+	var first []string
+	for _, versions := range byWorkspace {
+		slices.Sort(versions)
+		versions = slices.Compact(versions)
+		if first == nil {
+			first = versions
+		} else if !slices.Equal(first, versions) {
+			return true
+		}
+	}
+	return false
 }
 
 // VersionCount is one version of a package and how many instances of it

@@ -1,0 +1,99 @@
+fixture-worker v0.1.0
+├── fixture-core v0.2.0
+│   ├── click v8.5.1
+│   ├── pyyaml v6.0.4
+│   └── tomli v2.5.0
+├── httpx v0.29.0
+│   ├── anyio v4.14.2
+│   │   ├── exceptiongroup v1.3.2
+│   │   │   ├── typing-extensions v4.12.2
+│   │   │   └── typing-extensions v4.16.0
+│   │   ├── idna v3.21
+│   │   └── typing-extensions v4.12.2
+│   ├── anyio v4.16.0
+│   │   ├── exceptiongroup v1.3.2
+│   │   │   ├── typing-extensions v4.12.2
+│   │   │   └── typing-extensions v4.16.0
+│   │   ├── idna v3.21
+│   │   └── typing-extensions v4.16.0
+│   ├── certifi v2026.11.20
+│   ├── httpcore v1.0.9
+│   │   ├── certifi v2026.11.20
+│   │   └── h11 v0.16.0
+│   └── idna v3.21
+└── typing-extensions v4.16.0
+fixture-web v0.1.0
+├── fixture-core[socks] v0.2.0
+│   ├── click v8.5.1
+│   ├── pyyaml v6.0.4
+│   ├── tomli v2.5.0
+│   └── httpx[socks] v0.29.0 (extra: socks)
+│       ├── anyio v4.14.2
+│       │   ├── exceptiongroup v1.3.2
+│       │   │   ├── typing-extensions v4.12.2
+│       │   │   └── typing-extensions v4.16.0
+│       │   ├── idna v3.21
+│       │   └── typing-extensions v4.12.2
+│       ├── anyio v4.16.0
+│       │   ├── exceptiongroup v1.3.2
+│       │   │   ├── typing-extensions v4.12.2
+│       │   │   └── typing-extensions v4.16.0
+│       │   ├── idna v3.21
+│       │   └── typing-extensions v4.16.0
+│       ├── certifi v2026.11.20
+│       ├── httpcore v1.0.9
+│       │   ├── certifi v2026.11.20
+│       │   └── h11 v0.16.0
+│       ├── idna v3.21
+│       └── socksio v1.0.0 (extra: socks)
+├── flask v3.1.3
+│   ├── blinker v1.9.0
+│   ├── click v8.5.1
+│   ├── itsdangerous v2.2.0
+│   ├── jinja2 v3.1.6
+│   │   └── markupsafe v3.0.4
+│   ├── markupsafe v3.0.4
+│   └── werkzeug v3.1.9
+│       └── markupsafe v3.0.4
+├── networkx v3.3
+├── networkx v3.7
+└── typing-extensions v4.12.2
+fixture-root v0.1.0
+├── fixture-core v0.2.0
+│   ├── click v8.5.1
+│   ├── pyyaml v6.0.4
+│   └── tomli v2.5.0
+├── pytest v9.2.0 (group: dev)
+│   ├── colorama v0.4.6
+│   ├── exceptiongroup v1.3.2
+│   │   ├── typing-extensions v4.12.2
+│   │   └── typing-extensions v4.16.0
+│   ├── iniconfig v2.3.1
+│   ├── packaging v26.4
+│   ├── pluggy v1.7.0
+│   ├── pygments v2.21.0
+│   └── tomli v2.5.0
+└── ruff v0.17.6 (group: dev)
+fixture-core v0.2.0
+├── click v8.5.1
+├── pyyaml v6.0.4
+├── tomli v2.5.0
+└── httpx[socks] v0.29.0 (extra: socks)
+    ├── anyio v4.14.2
+    │   ├── exceptiongroup v1.3.2
+    │   │   ├── typing-extensions v4.12.2
+    │   │   └── typing-extensions v4.16.0
+    │   ├── idna v3.21
+    │   └── typing-extensions v4.12.2
+    ├── anyio v4.16.0
+    │   ├── exceptiongroup v1.3.2
+    │   │   ├── typing-extensions v4.12.2
+    │   │   └── typing-extensions v4.16.0
+    │   ├── idna v3.21
+    │   └── typing-extensions v4.16.0
+    ├── certifi v2026.11.20
+    ├── httpcore v1.0.9
+    │   ├── certifi v2026.11.20
+    │   └── h11 v0.16.0
+    ├── idna v3.21
+    └── socksio v1.0.0 (extra: socks)

@@ -206,10 +206,11 @@ function UndeclaredSection() {
 }
 
 function DuplicatesSection() {
-  const { peers } = useEcosystem().capabilities
+  const { ecosystem, capabilities } = useEcosystem()
+  const { peers } = capabilities
   const res = useApi<DuplicateItem[]>('duplicates')
   return (
-    <Section id="duplicates" title="Installed more than once" intro={`Several versions of one package${peers ? ', or several copies of one version resolved with different peers' : ''}. Open one to see who pulls each copy in.`}>
+    <Section id="duplicates" title="Installed more than once" intro={`${ecosystem.duplicateNote ?? `Several versions of one package${peers ? ', or several copies of one version resolved with different peers' : ''}.`} Open one to see who pulls each copy in.`}>
       {res.status === 'loading' && <Loading />}
       {res.status === 'error' && <ErrorNote error={res.error} />}
       {res.status === 'ready' && (

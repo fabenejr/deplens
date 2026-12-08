@@ -27,7 +27,7 @@ export function App() {
             {repo} <span>{overview.data.manager}</span>
           </p>
         )}
-        <Search />
+        <Search example={overview.status === 'ready' && overview.data.ecosystem.id === 'node' ? 'react' : undefined} />
         {overview.status === 'ready' && overview.data.capabilities.explain && (
           <Link to={{ view: 'ai' }} className="bar-link">
             AI settings

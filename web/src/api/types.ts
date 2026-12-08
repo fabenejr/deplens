@@ -63,6 +63,11 @@ export interface EcosystemInfo {
    * Installed is where the package manager puts them.
    */
   installed: string;
+  /**
+   * DuplicateNote says what several versions of a package mean, when it is
+   * not that all of them are installed side by side.
+   */
+  duplicateNote?: string;
 }
 /**
  * Capabilities say which features this run has, so the UI leaves out the

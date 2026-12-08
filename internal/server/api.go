@@ -53,6 +53,9 @@ type EcosystemInfo struct {
 	Manifest string `json:"manifest"`
 	// Installed is where the package manager puts them.
 	Installed string `json:"installed"`
+	// DuplicateNote says what several versions of a package mean, when it is
+	// not that all of them are installed side by side.
+	DuplicateNote string `json:"duplicateNote,omitempty"`
 }
 
 // Capabilities say which features this run has, so the UI leaves out the

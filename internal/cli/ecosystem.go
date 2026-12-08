@@ -8,13 +8,14 @@ import (
 
 	"github.com/fabenejr/deplens/internal/ecosystem"
 	"github.com/fabenejr/deplens/internal/ecosystem/node"
+	"github.com/fabenejr/deplens/internal/ecosystem/python"
 	"github.com/fabenejr/deplens/internal/ecosystem/rust"
 	"github.com/fabenejr/deplens/internal/model"
 )
 
 // ecosystems are the supported ones, in detection order; the first is the
 // default when none is detected.
-var ecosystems = []ecosystem.Ecosystem{node.Ecosystem{}, rust.Ecosystem{}}
+var ecosystems = []ecosystem.Ecosystem{node.Ecosystem{}, rust.Ecosystem{}, python.Ecosystem{}}
 
 func ecosystemIDs() string {
 	ids := make([]string, len(ecosystems))

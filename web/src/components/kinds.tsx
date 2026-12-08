@@ -11,11 +11,15 @@ export const KINDS: { kind: Kind; label: string; hint: string }[] = [
   { kind: 'build', label: 'build', hint: 'Needed to build, not at runtime' },
 ]
 
-/** The kinds this ecosystem has. Cargo's optional dependencies are turned on by features. */
+/** The kinds this ecosystem has, with "optional" described as it means it. */
 function useKinds() {
   const { ecosystem, capabilities } = useEcosystem()
+  const optional: Record<string, string> = {
+    python: 'Part of an extra: installed for those who ask for it',
+    rust: 'Compiled only when a feature turns it on',
+  }
   return KINDS.filter((k) => (k.kind !== 'peer' || capabilities.peers) && (k.kind !== 'build' || capabilities.buildDeps)).map((k) =>
-    k.kind === 'optional' && ecosystem.id === 'rust' ? { ...k, hint: 'Compiled only when a feature turns it on' } : k,
+    k.kind === 'optional' ? { ...k, hint: optional[ecosystem.id] ?? k.hint } : k,
   )
 }
 

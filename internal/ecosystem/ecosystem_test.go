@@ -6,11 +6,12 @@ import (
 
 	"github.com/fabenejr/deplens/internal/ecosystem"
 	"github.com/fabenejr/deplens/internal/ecosystem/node"
+	"github.com/fabenejr/deplens/internal/ecosystem/python"
 	"github.com/fabenejr/deplens/internal/ecosystem/rust"
 )
 
 // all is every ecosystem; a new one belongs here and in package cli.
-var all = []ecosystem.Ecosystem{node.Ecosystem{}, rust.Ecosystem{}}
+var all = []ecosystem.Ecosystem{node.Ecosystem{}, rust.Ecosystem{}, python.Ecosystem{}}
 
 func TestCapabilitiesMatchParts(t *testing.T) {
 	for _, e := range all {

@@ -34,6 +34,9 @@ type Info struct {
 	// PlainImport is the model.ImportKind not worth mentioning in a list of
 	// references, because it is the usual one.
 	PlainImport model.ImportKind
+	// DuplicateNote says what several versions of a package mean, when it is
+	// not that all of them are installed side by side.
+	DuplicateNote string
 }
 
 // Capabilities say which features an ecosystem has, so the CLI and the web

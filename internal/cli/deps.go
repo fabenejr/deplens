@@ -187,6 +187,9 @@ func runDupes(args []string, stdout, stderr io.Writer) int {
 			peers = " ×N = peer-dependency instances."
 		}
 		fmt.Fprintf(stdout, "\n%d duplicated package(s);%s Use 'deplens why <pkg>' for chains.\n", len(items), peers)
+		if note := eco.Info().DuplicateNote; note != "" {
+			fmt.Fprintln(stdout, note)
+		}
 	})
 }
 

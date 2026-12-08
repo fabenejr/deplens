@@ -108,7 +108,7 @@ func TestEcosystemFlag(t *testing.T) {
 	}
 	for _, cmd := range []string{"drift", "scan", "mcp", "ui"} {
 		code, _, stderr := run(cmd, "-ecosystem", "cobol")
-		if code != exitUsage || !strings.Contains(stderr, `unknown ecosystem "cobol" (supported: node, rust)`) {
+		if code != exitUsage || !strings.Contains(stderr, `unknown ecosystem "cobol" (supported: node, rust, python)`) {
 			t.Errorf("%s: code=%d stderr=%q", cmd, code, stderr)
 		}
 	}
