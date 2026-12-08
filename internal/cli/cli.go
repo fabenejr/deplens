@@ -29,6 +29,9 @@ Commands:
   undeclared           imports of packages the workspace does not declare
   plan <op> <pkg> ...  simulate update, remove, replace, align or catalog and show the impact
                        (-apply commits it on a new git branch; see 'deplens plan -h')
+  explain <pkg> [from] <to>
+                       what changes between two versions: changelog, type declarations
+                       filtered to what your code imports, and an AI summary with your key
   scan [dir]           raw imports of every source file (no lockfile needed)
   version              print the version
 
@@ -82,6 +85,8 @@ func Run(args []string, stdout, stderr io.Writer) int {
 		return runUndeclared(rest, stdout, stderr)
 	case "plan":
 		return runPlan(rest, stdout, stderr)
+	case "explain":
+		return runExplain(rest, stdout, stderr)
 	default:
 		fmt.Fprintf(stderr, "deplens: unknown command %q\n\n%s", cmd, usage)
 		return exitUsage

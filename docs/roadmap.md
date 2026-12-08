@@ -46,8 +46,12 @@ See [ADR-0012](adr/0012-incremental-milestones.md) for the rationale.
 - [ ] Named catalogs, `overrides`/`resolutions`
 - [ ] Larger committed real-world fixtures — carried over
 
-## M5 — AI  ← next
-- [ ] `ai.Provider` + Gemini adapter (BYOK)
-- [ ] Changelog sources (npm tarball, GitHub Releases) + cache
-- [ ] `.d.ts` API diff between versions (from tarballs), shown in plans
-- [ ] Cited impact reports in focus mode
+## M5 — AI  ✅ done
+- [x] `ai.Provider` + Gemini adapter (BYOK: `GEMINI_API_KEY`, `DEPLENS_AI_MODEL`) ([ADR-0017](adr/0017-explaining-changes.md))
+- [x] Registry client (`.npmrc` registries, integrity-checked tarballs, bounded extraction) + on-disk cache
+- [x] Changelog sources: tarball changelog, GitHub Releases, repository `CHANGELOG.md`; budgeted excerpts
+- [x] `.d.ts` API diff between versions, filtered to the symbols your code imports and the types they mention
+- [x] Exact payload preview and consent by hash; reports whose claims cite evidence ids or are marked as guesses
+- [x] `deplens explain <pkg> [from] <to>` (`-no-ai`, `-dry-run`, `-json`); "What changes in …" section on the plan page
+- [ ] Authenticated registries, `@types/*` packages, subpath exports
+- [ ] More providers; explanations in focus mode outside a plan

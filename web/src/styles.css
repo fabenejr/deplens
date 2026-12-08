@@ -861,6 +861,181 @@ caption {
   font-style: italic;
 }
 
+/* ---------- explain (changelog, API diff, AI summary) ---------- */
+
+.explain-bar {
+  margin: -4px 0 14px;
+}
+.explain-start,
+.explain-ai {
+  max-width: 48rem;
+  padding: 14px 16px;
+  background: var(--surface);
+  border: 1px solid var(--rule);
+}
+.explain-start p,
+.explain-ai p {
+  margin: 0 0 8px;
+}
+.explain-start .primary,
+.explain-ai .primary {
+  margin-top: 6px;
+}
+.explain-ai .error {
+  margin-top: 12px;
+}
+.explain-ai details,
+.api-change details {
+  margin: 4px 0 6px;
+}
+summary {
+  cursor: pointer;
+  font-size: var(--t-sm);
+  color: var(--muted);
+}
+.payload,
+.api-detail,
+.excerpt pre {
+  margin: 6px 0 0;
+  padding: 10px 12px;
+  max-height: 22em;
+  overflow: auto;
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  font: 400 var(--t-sm) / 1.55 var(--mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.explain-ai code {
+  font-family: var(--mono);
+}
+
+/* The evidence: ids are the handles the summary cites. */
+.evidence {
+  margin-top: 28px;
+  max-width: 60rem;
+}
+.evidence h3 {
+  margin: 0 0 4px;
+  font-size: var(--t-base);
+  font-weight: 600;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--ink);
+}
+.evidence > p {
+  margin: 8px 0;
+}
+.ev-id {
+  display: inline-block;
+  min-width: 2.6em;
+  font: 600 var(--t-sm) / 1.6 var(--mono);
+  color: var(--muted);
+}
+.api-changes {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.api-change {
+  display: grid;
+  grid-template-columns: 2.6em minmax(0, 1fr);
+  gap: 0 8px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--rule);
+}
+.api-change p {
+  margin: 0;
+}
+.api-verb {
+  font-weight: 600;
+}
+.api-removed .api-verb {
+  color: var(--bad);
+}
+.excerpt {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--rule);
+}
+.excerpt header {
+  overflow-wrap: anywhere;
+}
+.excerpt pre {
+  max-height: 16em;
+}
+.api-change:focus,
+.excerpt:focus {
+  outline: none;
+  background: #e3e9f6;
+  box-shadow: -8px 0 0 #e3e9f6, 8px 0 0 #e3e9f6;
+}
+.notes {
+  margin: 10px 0 0;
+  padding-left: 18px;
+  font-size: var(--t-sm);
+}
+
+/* The summary: each claim ends in the ids it rests on. */
+.report {
+  max-width: 48rem;
+  padding: 14px 16px;
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-left: 4px solid var(--ink);
+}
+.report-source {
+  margin: 0 0 6px;
+  font-size: var(--t-sm);
+}
+.report-summary {
+  margin: 0 0 10px;
+  font-size: var(--t-md);
+  line-height: 1.45;
+}
+.claims {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.claim {
+  display: grid;
+  grid-template-columns: 9.5em minmax(0, 1fr);
+  gap: 0 12px;
+  padding: 7px 0;
+  border-top: 1px solid var(--rule);
+}
+.severity {
+  font-size: var(--t-sm);
+  color: var(--muted);
+  padding-top: 2px;
+}
+.claim-breaking .severity {
+  color: var(--bad);
+  font-weight: 600;
+}
+.claim-guess > span:last-child {
+  color: var(--muted);
+}
+.guess {
+  margin-left: 4px;
+  padding: 0 6px;
+  border: 1px dashed var(--muted);
+  border-radius: 3px;
+  font-size: var(--t-sm);
+  white-space: nowrap;
+}
+.cite {
+  margin-left: 4px;
+  padding: 0 5px;
+  border: 1px solid var(--rule);
+  border-radius: 3px;
+  background: var(--paper);
+  font: 500 var(--t-sm) / 1.5 var(--mono);
+  text-decoration: none;
+}
+.cite:hover {
+  border-color: var(--ink);
+}
+
 /* ---------- status ---------- */
 
 .status {
@@ -906,6 +1081,9 @@ caption {
     gap: 2px;
   }
   .problem-delta {
+    grid-template-columns: 1fr;
+  }
+  .claim {
     grid-template-columns: 1fr;
   }
   .plan-head h1 {

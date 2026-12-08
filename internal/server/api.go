@@ -271,6 +271,8 @@ type Plan struct {
 	Fixed       []PlanProblem   `json:"fixed"`
 	Code        []CodeImpact    `json:"code"`
 	CodeScanned bool            `json:"codeScanned"`
+	// Explainable are the packages whose installed version moves.
+	Explainable []ExplainTarget `json:"explainable"`
 	// Applied is set once the plan was committed.
 	Applied *ApplyResult `json:"applied,omitempty"`
 }
@@ -283,4 +285,121 @@ type ApplyResult struct {
 	Files  []string `json:"files"`
 	// Next is the install command to run; deplens never runs it.
 	Next string `json:"next"`
+}
+
+// ExplainTarget is a package of a plan whose installed version moves, and
+// so can be explained: From is the lowest installed version before the
+// plan, To the highest after it.
+type ExplainTarget struct {
+	Package string `json:"package"`
+	From    string `json:"from"`
+	To      string `json:"to"`
+}
+
+// ExplainRequest asks for the evidence about one package of a plan
+// (POST /api/plans/{id}/explain).
+type ExplainRequest struct {
+	Package string `json:"package"`
+}
+
+// ExplainAIRequest asks the AI provider to read the evidence
+// (POST /api/plans/{id}/explain/ai). PayloadHash must be the hash of the
+// payload the user was shown, which is exactly what is sent.
+type ExplainAIRequest struct {
+	Package     string `json:"package"`
+	PayloadHash string `json:"payloadHash"`
+}
+
+// Excerpt is what a package's authors wrote about one version.
+type Excerpt struct {
+	ID      string `json:"id"`
+	Version string `json:"version"`
+	Source  string `json:"source" tstype:"'package' | 'release' | 'repository'"`
+	// Location is a URL, or "name@version/FILE" for a file in the tarball.
+	Location  string `json:"location"`
+	Text      string `json:"text"`
+	Truncated bool   `json:"truncated"`
+}
+
+// APIChange is an export of the type declarations that differs.
+type APIChange struct {
+	ID             string   `json:"id"`
+	Symbol         string   `json:"symbol"`
+	Kind           string   `json:"kind"`
+	Change         string   `json:"change" tstype:"'removed' | 'changed' | 'added'"`
+	Before         string   `json:"before,omitempty"`
+	After          string   `json:"after,omitempty"`
+	RemovedMembers []string `json:"removedMembers"`
+	AddedMembers   []string `json:"addedMembers"`
+	ChangedMembers []string `json:"changedMembers"`
+	// Via is the imported symbol whose declaration mentions this export.
+	Via string `json:"via,omitempty"`
+}
+
+// APIDiff compares the type declarations of the two versions, filtered to
+// what the code imports.
+type APIDiff struct {
+	Unsupported string      `json:"unsupported,omitempty"`
+	Partial     bool        `json:"partial"`
+	AllSymbols  bool        `json:"allSymbols"`
+	Changes     []APIChange `json:"changes"`
+	Removed     int         `json:"removed"`
+	Changed     int         `json:"changed"`
+	Added       int         `json:"added"`
+	Omitted     int         `json:"omitted"`
+}
+
+// Evidence is what deplens knows about a version change without AI.
+type Evidence struct {
+	Package         string    `json:"package"`
+	From            string    `json:"from"`
+	To              string    `json:"to"`
+	Scanned         bool      `json:"scanned"`
+	Used            []string  `json:"used"`
+	Excerpts        []Excerpt `json:"excerpts"`
+	OmittedVersions int       `json:"omittedVersions"`
+	API             APIDiff   `json:"api"`
+	Notes           []string  `json:"notes"`
+}
+
+// AIPayload is exactly what the AI provider would receive.
+type AIPayload struct {
+	System string `json:"system"`
+	Prompt string `json:"prompt"`
+	Hash   string `json:"hash"`
+}
+
+// AIProvider names the configured model.
+type AIProvider struct {
+	Name  string `json:"name"`
+	Model string `json:"model"`
+}
+
+// AIItem is one claim of an AI report.
+type AIItem struct {
+	Claim     string   `json:"claim"`
+	Severity  string   `json:"severity" tstype:"'breaking' | 'behavior' | 'deprecation' | 'info'"`
+	Symbols   []string `json:"symbols"`
+	Citations []string `json:"citations"`
+	// Guess is true when the claim cites no evidence.
+	Guess bool `json:"guess"`
+}
+
+// AIReport is the provider's reading of the evidence, checked against it.
+type AIReport struct {
+	Summary  string   `json:"summary"`
+	Items    []AIItem `json:"items"`
+	Provider string   `json:"provider"`
+	Model    string   `json:"model"`
+	Cached   bool     `json:"cached"`
+}
+
+// Explanation is returned by POST /api/plans/{id}/explain.
+type Explanation struct {
+	Evidence Evidence  `json:"evidence"`
+	Payload  AIPayload `json:"payload"`
+	// Provider is nil when no AI key is configured.
+	Provider *AIProvider `json:"provider"`
+	// Report is a summary already made for this very payload, if any.
+	Report *AIReport `json:"report"`
 }

@@ -104,7 +104,12 @@ internal/graph/         queries: why, drift, duplicates, peers
 internal/scanner/       tree-sitter import/symbol extraction (parallel, .gitignore-aware)
 internal/refs/          imports resolved against the graph; undeclared imports
 internal/planner/       ops on manifests/catalog, simulate (--lockfile-only in temp copy), impact set, apply on a git branch
-internal/ai/            Provider interface, gemini/, changelog sources, cache
+internal/registry/      npm registry client: manifests, integrity-checked tarballs
+internal/changelog/     changelog sections from tarballs, GitHub Releases, repositories
+internal/apidiff/       exported API of .d.ts files and its diff between versions
+internal/ai/            Provider interface + Gemini adapter
+internal/explain/       evidence, the exact payload sent to a provider, cited reports
+internal/cache/         on-disk JSON cache
 internal/server/        HTTP API + embedded web assets
 web/                    React + Vite + TypeScript UI (generated API types)
 docs/                   design, ADRs, roadmap

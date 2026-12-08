@@ -2,7 +2,7 @@
 
 **See, explain and safely change the dependencies of your Node.js monorepo.**
 
-> ⚠️ Early stage — milestones **M0–M1** done (headless CLI for pnpm), **M2** (web UI) next. No release published yet. Nothing to install yet. See the [roadmap](docs/roadmap.md).
+> ⚠️ Early stage — milestones **M0–M5** done. No release published yet: build from source. See the [roadmap](docs/roadmap.md).
 
 In a monorepo it is hard to tell whether a package is a direct, dev, peer or transitive dependency, *why* it is in the tree, where your code uses it, and what breaks if you update, remove or replace it. deplens answers those questions locally:
 
@@ -22,7 +22,7 @@ Runs as a single local binary (`npx deplens`) with a web UI; nothing leaves your
 | M2 | Web UI: dashboard + focus mode | ✅ done |
 | M3 | Code references in the graph + npm lockfile | ✅ done |
 | M4 | Planner: simulate, apply, align, catalogs | ✅ done |
-| M5 | AI impact reports (Gemini first, pluggable) | planned |
+| M5 | AI impact reports (Gemini first, pluggable) | ✅ done |
 
 ## Try it (build from source)
 
@@ -48,6 +48,16 @@ go build -o bin/ ./cmd/deplens                # CLI only, no Node needed
 ```
 
 `plan` resolves the change with your package manager (`--lockfile-only`, scripts off) in a temporary copy, so nothing in the repository changes until you apply. Applying needs a clean git tree, creates a new branch and commits the manifests and the lockfile with your hooks. It never runs `install`: do that yourself afterwards ([ADR-0016](docs/adr/0016-planning-and-applying-changes.md)). The same flow is in the UI: open a package and use "Change it", or Align a drifting package from the dashboard.
+
+### What changes in a version
+
+```sh
+./bin/deplens explain zod -no-ai -dir path/to/repo          # installed zod → latest: API diff of what you import + release notes
+./bin/deplens explain zod 3.22.4 3.23.8 -dry-run            # print exactly what would be sent to the AI model, send nothing
+GEMINI_API_KEY=… ./bin/deplens explain zod 4.0.0 -dir path/to/repo   # adds a summary whose claims cite the evidence
+```
+
+deplens compares the TypeScript declarations of both versions (filtered to the symbols your code imports) and collects changelog entries from the package, its GitHub Releases or its repository. That needs no AI. With your own Gemini key (`GEMINI_API_KEY`, model via `DEPLENS_AI_MODEL`), it can also ask for a summary: you see the exact text first, it contains no file paths or source code, and every claim either cites an evidence id (`D1`, `E2`) or is marked as a guess. In the UI the same flow is on the plan page under "What changes in …". `GITHUB_TOKEN` is optional and raises GitHub's rate limit ([ADR-0017](docs/adr/0017-explaining-changes.md)).
 
 The UI binds to `127.0.0.1` only and is protected by a per-run token in the printed URL ([ADR-0014](docs/adr/0014-local-server-security-and-embedded-ui.md)).
 

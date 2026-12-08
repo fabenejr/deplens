@@ -76,6 +76,8 @@ func (s *Server) Handler() http.Handler {
 	api.HandleFunc("POST /api/plans", requireWrite(s.createPlan))
 	api.HandleFunc("GET /api/plans/{id}", s.getPlan)
 	api.HandleFunc("POST /api/plans/{id}/apply", requireWrite(s.applyPlan))
+	api.HandleFunc("POST /api/plans/{id}/explain", requireWrite(s.explainPlan))
+	api.HandleFunc("POST /api/plans/{id}/explain/ai", requireWrite(s.explainAI))
 	api.HandleFunc("GET /api/", func(w http.ResponseWriter, _ *http.Request) {
 		writeError(w, http.StatusNotFound, "unknown endpoint")
 	})

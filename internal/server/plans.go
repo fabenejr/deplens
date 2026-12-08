@@ -25,6 +25,9 @@ type PlanConfig struct {
 	// Runner and Latest default to the real package manager.
 	Runner planner.Runner
 	Latest func(ctx context.Context, manager, pkg string) (string, error)
+	// Explain enables the changelog, API diff and AI summary of a plan's
+	// packages; nil turns it off.
+	Explain *ExplainConfig
 }
 
 const (
@@ -37,19 +40,24 @@ const (
 type planEntry struct {
 	plan *planner.Plan
 	view Plan
+	// explained holds, per package, the evidence and payload last shown;
+	// guarded by planStore.mu.
+	explained map[string]*explained
 }
 
 type planStore struct {
-	cfg   PlanConfig
-	busy  chan struct{} // one resolution or apply at a time
-	mu    sync.Mutex
-	byID  map[string]*planEntry
-	order []string
+	cfg  PlanConfig
+	busy chan struct{} // one resolution or apply at a time
+	// explainBusy allows one explanation at a time, apart from planning.
+	explainBusy chan struct{}
+	mu          sync.Mutex
+	byID        map[string]*planEntry
+	order       []string
 }
 
 // EnablePlanning turns on POST /api/plans and apply.
 func (s *Server) EnablePlanning(cfg PlanConfig) {
-	s.plans = &planStore{cfg: cfg, busy: make(chan struct{}, 1), byID: map[string]*planEntry{}}
+	s.plans = &planStore{cfg: cfg, busy: make(chan struct{}, 1), explainBusy: make(chan struct{}, 1), byID: map[string]*planEntry{}}
 }
 
 func (ps *planStore) put(e *planEntry) {
@@ -210,6 +218,7 @@ func planView(p *planner.Plan, g *model.Graph) Plan {
 		Request: PlanRequest{Kind: string(p.Op.Kind), Package: p.Op.Package, Spec: p.Op.Spec, With: p.Op.With, Workspaces: p.Op.Workspaces},
 		Files:   []PlanFile{}, Versions: []VersionChange{}, Direct: []DirectChange{},
 		Introduced: []PlanProblem{}, Fixed: []PlanProblem{}, Code: []CodeImpact{},
+		Explainable: explainTargets(p),
 	}
 	for _, f := range p.Files {
 		pf := PlanFile{Path: f.Path, Lockfile: f.Lockfile, Added: f.Added, Removed: f.Removed, Diff: []DiffLine{}}

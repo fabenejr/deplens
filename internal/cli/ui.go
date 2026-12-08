@@ -16,9 +16,14 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/fabenejr/deplens/internal/ai"
+	"github.com/fabenejr/deplens/internal/cache"
+	"github.com/fabenejr/deplens/internal/changelog"
+	"github.com/fabenejr/deplens/internal/explain"
 	"github.com/fabenejr/deplens/internal/lockfile"
 	"github.com/fabenejr/deplens/internal/model"
 	"github.com/fabenejr/deplens/internal/refs"
+	"github.com/fabenejr/deplens/internal/registry"
 	"github.com/fabenejr/deplens/internal/scanner"
 	"github.com/fabenejr/deplens/internal/server"
 	"github.com/fabenejr/deplens/internal/webui"
@@ -64,9 +69,22 @@ func runUI(args []string, stdout, stderr io.Writer) int {
 		return exitProblems
 	}
 	// Plans run in a temporary copy; only the user's click applies one.
+	// Explaining reads public registry and GitHub data; the AI provider is
+	// called only when the user asks, with the payload they were shown.
+	c := cache.Default()
+	explainCfg := &server.ExplainConfig{Sources: explain.Sources{
+		Registry:  registry.FromNpmrc(root, c),
+		Changelog: changelog.NewFetcher(os.Getenv("GITHUB_TOKEN"), c),
+		Cache:     c,
+	}}
+	if p, err := ai.FromEnv(); err == nil {
+		explainCfg.Provider = p
+		fmt.Fprintf(stdout, "AI summaries: %s (%s), sent only when you ask\n", p.Name(), p.Model())
+	}
 	srv.EnablePlanning(server.PlanConfig{
-		Files: files,
-		Load:  func() (*model.Graph, error) { return lockfile.Load(root, adapters...) },
+		Files:   files,
+		Load:    func() (*model.Graph, error) { return lockfile.Load(root, adapters...) },
+		Explain: explainCfg,
 	})
 
 	// Loopback only (ADR-0003).

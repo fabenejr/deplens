@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { apiPost, asApiError, useApi, type ApiError } from '../api/client'
 import type { ApplyResult, CodeImpact, DirectChange, Plan, PlanFile, PlanProblem } from '../api/types'
 import { FilePath } from './CodeUsage'
+import { ExplainSection } from './Explain'
 import { KindMark } from './kinds'
 import { Link } from './Link'
 import { ErrorNote, Loading } from './Status'
@@ -65,6 +66,8 @@ export function PlanView({ id }: { id: string }) {
           )}
         </section>
       )}
+
+      {p.explainable.length > 0 && <ExplainSection plan={p} />}
 
       <section className="plan-section" aria-labelledby="plan-versions">
         <h2 id="plan-versions">Installed versions</h2>

@@ -1,0 +1,294 @@
+package cli
+
+import (
+	"context"
+	"errors"
+	"flag"
+	"fmt"
+	"io"
+	"os"
+	"os/signal"
+	"path/filepath"
+	"strings"
+
+	"github.com/fabenejr/deplens/internal/ai"
+	"github.com/fabenejr/deplens/internal/apidiff"
+	"github.com/fabenejr/deplens/internal/cache"
+	"github.com/fabenejr/deplens/internal/changelog"
+	"github.com/fabenejr/deplens/internal/explain"
+	"github.com/fabenejr/deplens/internal/graph"
+	"github.com/fabenejr/deplens/internal/lockfile"
+	"github.com/fabenejr/deplens/internal/model"
+	"github.com/fabenejr/deplens/internal/refs"
+	"github.com/fabenejr/deplens/internal/registry"
+)
+
+const explainUsage = `usage:
+  deplens explain <pkg> [to]          from the installed version to [to] (default: latest)
+  deplens explain <pkg> <from> <to>   between two published versions
+
+Reads the changelog and compares the type declarations of both versions,
+filtered to the symbols your code imports. With GEMINI_API_KEY set, a model
+summarizes that evidence; every claim cites it or is marked as a guess.
+
+flags:
+  -dir string   repository root (default ".")
+  -no-ai        do not call the model, even with a key
+  -dry-run      print exactly what would be sent to the model, and stop
+  -no-code      skip the source scan (every API change is listed)
+  -json         machine-readable output
+
+environment:
+  GEMINI_API_KEY (or GOOGLE_API_KEY)   your key; the AI layer is off without it
+  DEPLENS_AI_MODEL                     model name (default ` + ai.DefaultGeminiModel + `)
+  GITHUB_TOKEN                         optional, raises GitHub's rate limit for release notes
+`
+
+// explainResult is the JSON shape of 'deplens explain'.
+type explainResult struct {
+	Evidence *explain.Evidence `json:"evidence"`
+	Payload  *explain.Payload  `json:"payload,omitempty"`
+	Report   *explain.Report   `json:"report,omitempty"`
+	AIError  string            `json:"aiError,omitempty"`
+}
+
+func runExplain(args []string, stdout, stderr io.Writer) int {
+	fs := flag.NewFlagSet("explain", flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	fs.Usage = func() { fmt.Fprint(stderr, explainUsage) }
+	dir := fs.String("dir", ".", "repository root")
+	noAI := fs.Bool("no-ai", false, "do not call the model")
+	dryRun := fs.Bool("dry-run", false, "print the model's input and stop")
+	noCode := fs.Bool("no-code", false, "skip the source scan")
+	asJSON := fs.Bool("json", false, "machine-readable output")
+	if code, ok := parseFlags(fs, args); !ok {
+		return code
+	}
+	if fs.NArg() < 1 || fs.NArg() > 3 {
+		fmt.Fprint(stderr, explainUsage)
+		return exitUsage
+	}
+	req := explain.Request{Package: fs.Arg(0), To: "latest"}
+	if !registry.ValidName(req.Package) {
+		fmt.Fprintf(stderr, "deplens: %q is not a valid package name\n", req.Package)
+		return exitUsage
+	}
+	switch fs.NArg() {
+	case 2:
+		req.To = fs.Arg(1)
+	case 3:
+		req.From, req.To = fs.Arg(1), fs.Arg(2)
+		if explain.Exact(req.From) != req.From {
+			fmt.Fprintf(stderr, "deplens: %q is not an exact version\n", req.From)
+			return exitUsage
+		}
+	}
+
+	root, err := filepath.Abs(*dir)
+	if err != nil {
+		root = *dir
+	}
+	// The repository gives the installed version and the imported symbols;
+	// explaining two explicit versions works outside one too.
+	g, gerr := loadGraphQuiet(root)
+	if fs.NArg() < 3 {
+		if gerr != nil {
+			fmt.Fprintf(stderr, "deplens: %v\n(give both versions to explain a package outside a repository)\n", gerr)
+			return exitProblems
+		}
+		req.From = installedVersion(g, req.Package)
+		if req.From == "" {
+			fmt.Fprintf(stderr, "deplens: %s is not installed here; give both versions: deplens explain %s <from> <to>\n", req.Package, req.Package)
+			return exitProblems
+		}
+	}
+	if g != nil && !*noCode {
+		req.Used = usedSymbols(g, root, req.Package, stderr)
+	}
+
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	defer stop()
+	c := cache.Default()
+	src := explain.Sources{
+		Registry:  registry.FromNpmrc(root, c),
+		Changelog: changelog.NewFetcher(os.Getenv("GITHUB_TOKEN"), c),
+		Cache:     c,
+	}
+	e, err := explain.Gather(ctx, src, req)
+	if err != nil {
+		fmt.Fprintf(stderr, "deplens: %v\n", err)
+		return exitProblems
+	}
+	res := explainResult{Evidence: e}
+	payload := explain.BuildPayload(e)
+
+	if *dryRun {
+		res.Payload = &payload
+		if *asJSON {
+			return jsonOut(stdout, stderr, res)
+		}
+		printEvidence(stdout, e)
+		fmt.Fprintf(stdout, "\nThis is exactly what would be sent (%d characters):\n\n--- system ---\n%s\n--- prompt ---\n%s", len(payload.System)+len(payload.Prompt), payload.System, payload.Prompt)
+		return exitOK
+	}
+
+	var p ai.Provider
+	if !*noAI {
+		p, err = ai.FromEnv()
+		if err != nil && !errors.Is(err, ai.ErrNoKey) {
+			res.AIError = err.Error()
+		}
+	}
+	if p != nil {
+		res.Report, err = explain.Run(ctx, p, e, c)
+		if err != nil {
+			res.AIError = err.Error()
+		}
+	}
+	if *asJSON {
+		return jsonOut(stdout, stderr, res)
+	}
+	printEvidence(stdout, e)
+	switch {
+	case res.Report != nil:
+		printReport(stdout, res.Report, len(payload.System)+len(payload.Prompt))
+	case res.AIError != "":
+		fmt.Fprintf(stdout, "\nAI summary failed: %s\n", res.AIError)
+	case !*noAI:
+		fmt.Fprintf(stdout, "\nSet %s for an AI summary of this evidence (see what would be sent with -dry-run).\n", ai.EnvGeminiKey)
+	}
+	return exitOK
+}
+
+func jsonOut(stdout, stderr io.Writer, v any) int {
+	if err := writeJSON(stdout, v); err != nil {
+		fmt.Fprintf(stderr, "deplens: %v\n", err)
+		return exitProblems
+	}
+	return exitOK
+}
+
+// loadGraphQuiet loads the lockfile without reporting the error.
+func loadGraphQuiet(root string) (*model.Graph, error) {
+	return lockfile.Load(root, adapters...)
+}
+
+// installedVersion is the lowest installed version of pkg, so the
+// explanation covers every installed copy.
+func installedVersion(g *model.Graph, pkg string) string {
+	low := ""
+	for _, n := range g.Nodes() {
+		if n.Kind != model.KindPackage || n.Name != pkg {
+			continue
+		}
+		v := explain.Exact(n.Version)
+		if v != "" && (low == "" || graph.CompareVersions(v, low) < 0) {
+			low = v
+		}
+	}
+	return low
+}
+
+// usedSymbols scans the code and returns the export names it imports from
+// pkg; an empty (non-nil) list when nothing imports a named symbol.
+func usedSymbols(g *model.Graph, root, pkg string, stderr io.Writer) []string {
+	files := scanFiles(root, stderr)
+	idx := refs.Build(g, root, files)
+	var ids []string
+	for _, n := range g.Nodes() {
+		if n.Kind == model.KindPackage && n.Name == pkg {
+			ids = append(ids, n.ID)
+		}
+	}
+	used := []string{}
+	for _, s := range refs.Symbols(idx.To(ids...)) {
+		used = append(used, s.Name)
+	}
+	return used
+}
+
+func printEvidence(w io.Writer, e *explain.Evidence) {
+	from := e.From
+	if from == "" {
+		from = "(new)"
+	}
+	fmt.Fprintf(w, "%s %s → %s\n", e.Package, from, e.To)
+	switch {
+	case !e.Scanned:
+		fmt.Fprintln(w, "Code not scanned: every API change is listed.")
+	case len(e.Used) == 0:
+		fmt.Fprintln(w, "Your code imports no named symbol from it.")
+	default:
+		fmt.Fprintf(w, "Your code imports: %s\n", strings.Join(e.Used, ", "))
+	}
+
+	fmt.Fprintln(w, "\nType declarations")
+	switch {
+	case e.API.Unsupported != "":
+		fmt.Fprintf(w, "  not compared: %s\n", e.API.Unsupported)
+	case len(e.API.Changes) == 0:
+		fmt.Fprintf(w, "  nothing you use changed (whole API: %d removed, %d changed, %d added)\n", e.API.Removed, e.API.Changed, e.API.Added)
+	default:
+		for _, c := range e.API.Changes {
+			via := ""
+			if c.Via != "" {
+				via = " (through " + c.Via + ")"
+			}
+			fmt.Fprintf(w, "  %-4s %-8s %s %s%s\n", c.ID, c.Change, c.Kind, c.Symbol, via)
+			printMembers(w, "removed", c.RemovedMembers)
+			printMembers(w, "changed", c.ChangedMembers)
+			if c.Change == apidiff.Changed && c.After != "" {
+				fmt.Fprintf(w, "         before: %s\n         after:  %s\n", c.Before, c.After)
+			}
+		}
+		if e.API.Omitted > 0 {
+			fmt.Fprintf(w, "  and %d more\n", e.API.Omitted)
+		}
+		fmt.Fprintf(w, "  whole API: %d removed, %d changed, %d added\n", e.API.Removed, e.API.Changed, e.API.Added)
+	}
+	if e.API.Partial {
+		fmt.Fprintln(w, "  some re-exports could not be followed; the list may be incomplete")
+	}
+
+	fmt.Fprintln(w, "\nChangelog")
+	if len(e.Excerpts) == 0 {
+		fmt.Fprintln(w, "  nothing found")
+	}
+	for _, x := range e.Excerpts {
+		fmt.Fprintf(w, "  %-4s %s  %s\n", x.ID, x.Version, x.Location)
+		for i, l := range strings.Split(x.Text, "\n") {
+			if i == 6 {
+				fmt.Fprintln(w, "       …")
+				break
+			}
+			fmt.Fprintf(w, "       %s\n", l)
+		}
+	}
+	if e.OmittedVersions > 0 {
+		fmt.Fprintf(w, "  %d patch releases left out\n", e.OmittedVersions)
+	}
+	for _, n := range e.Notes {
+		fmt.Fprintf(w, "  note: %s\n", n)
+	}
+}
+
+func printMembers(w io.Writer, label string, ms []string) {
+	for _, m := range ms {
+		fmt.Fprintf(w, "         %s: %s\n", label, m)
+	}
+}
+
+func printReport(w io.Writer, r *explain.Report, chars int) {
+	src := fmt.Sprintf("%s %s, %d characters sent", r.Provider, r.Model, chars)
+	if r.Cached {
+		src = fmt.Sprintf("%s %s, from the cache", r.Provider, r.Model)
+	}
+	fmt.Fprintf(w, "\nAI summary (%s)\n  %s\n", src, r.Summary)
+	for _, it := range r.Items {
+		cite := strings.Join(it.Citations, ", ")
+		if it.Guess {
+			cite = "guess: no evidence cited"
+		}
+		fmt.Fprintf(w, "  - [%s] %s (%s)\n", it.Severity, it.Claim, cite)
+	}
+}

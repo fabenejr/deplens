@@ -20,5 +20,6 @@ We record significant decisions as ADRs ([Michael Nygard's format](https://cogni
 | [0014](0014-local-server-security-and-embedded-ui.md) | Local server security and embedded UI | Accepted |
 | [0015](0015-resolving-code-references.md) | Resolving code references | Accepted |
 | [0016](0016-planning-and-applying-changes.md) | Planning and applying changes | Accepted |
+| [0017](0017-explaining-changes.md) | Explaining changes: evidence, API diff and cited AI reports | Accepted |
 
 New ADR: copy [`template.md`](template.md) to the next number.

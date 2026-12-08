@@ -330,6 +330,10 @@ export interface Plan {
   code: CodeImpact[];
   codeScanned: boolean;
   /**
+   * Explainable are the packages whose installed version moves.
+   */
+  explainable: ExplainTarget[];
+  /**
    * Applied is set once the plan was committed.
    */
   applied?: ApplyResult;
@@ -346,4 +350,143 @@ export interface ApplyResult {
    * Next is the install command to run; deplens never runs it.
    */
   next: string;
+}
+/**
+ * ExplainTarget is a package of a plan whose installed version moves, and
+ * so can be explained: From is the lowest installed version before the
+ * plan, To the highest after it.
+ */
+export interface ExplainTarget {
+  package: string;
+  from: string;
+  to: string;
+}
+/**
+ * ExplainRequest asks for the evidence about one package of a plan
+ * (POST /api/plans/{id}/explain).
+ */
+export interface ExplainRequest {
+  package: string;
+}
+/**
+ * ExplainAIRequest asks the AI provider to read the evidence
+ * (POST /api/plans/{id}/explain/ai). PayloadHash must be the hash of the
+ * payload the user was shown, which is exactly what is sent.
+ */
+export interface ExplainAIRequest {
+  package: string;
+  payloadHash: string;
+}
+/**
+ * Excerpt is what a package's authors wrote about one version.
+ */
+export interface Excerpt {
+  id: string;
+  version: string;
+  source: 'package' | 'release' | 'repository';
+  /**
+   * Location is a URL, or "name@version/FILE" for a file in the tarball.
+   */
+  location: string;
+  text: string;
+  truncated: boolean;
+}
+/**
+ * APIChange is an export of the type declarations that differs.
+ */
+export interface APIChange {
+  id: string;
+  symbol: string;
+  kind: string;
+  change: 'removed' | 'changed' | 'added';
+  before?: string;
+  after?: string;
+  removedMembers: string[];
+  addedMembers: string[];
+  changedMembers: string[];
+  /**
+   * Via is the imported symbol whose declaration mentions this export.
+   */
+  via?: string;
+}
+/**
+ * APIDiff compares the type declarations of the two versions, filtered to
+ * what the code imports.
+ */
+export interface APIDiff {
+  unsupported?: string;
+  partial: boolean;
+  allSymbols: boolean;
+  changes: APIChange[];
+  removed: number /* int */;
+  changed: number /* int */;
+  added: number /* int */;
+  omitted: number /* int */;
+}
+/**
+ * Evidence is what deplens knows about a version change without AI.
+ */
+export interface Evidence {
+  package: string;
+  from: string;
+  to: string;
+  scanned: boolean;
+  used: string[];
+  excerpts: Excerpt[];
+  omittedVersions: number /* int */;
+  api: APIDiff;
+  notes: string[];
+}
+/**
+ * AIPayload is exactly what the AI provider would receive.
+ */
+export interface AIPayload {
+  system: string;
+  prompt: string;
+  hash: string;
+}
+/**
+ * AIProvider names the configured model.
+ */
+export interface AIProvider {
+  name: string;
+  model: string;
+}
+/**
+ * AIItem is one claim of an AI report.
+ */
+export interface AIItem {
+  claim: string;
+  severity: 'breaking' | 'behavior' | 'deprecation' | 'info';
+  symbols: string[];
+  citations: string[];
+  /**
+   * Guess is true when the claim cites no evidence.
+   */
+  guess: boolean;
+}
+/**
+ * AIReport is the provider's reading of the evidence, checked against it.
+ */
+export interface AIReport {
+  summary: string;
+  items: AIItem[];
+  provider: string;
+  model: string;
+  cached: boolean;
+}
+/**
+ * Explanation is returned by POST /api/plans/{id}/explain.
+ */
+export interface Explanation {
+  evidence: Evidence;
+  payload: AIPayload;
+  /**
+   * Provider is nil when no AI key is configured.
+   */
+  provider?: AIProvider;
+  /**
+   * Report is a summary already made for this very payload, if any.
+   */
+  report?: AIReport;
 }
