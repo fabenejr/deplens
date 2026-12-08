@@ -43,7 +43,9 @@ type Info struct {
 // UI leave out the others.
 type Capabilities struct {
 	Peers bool // peer dependencies
-	// Deprecations: the lockfile records deprecated versions.
+	// BuildDeps says dependencies can be build-only.
+	BuildDeps bool
+	// Deprecations says the lockfile records deprecated versions.
 	Deprecations bool
 	Code         bool // imports in the source code
 	Plan         bool // simulating and applying changes

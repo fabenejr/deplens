@@ -135,7 +135,7 @@ func (s *Server) overview(w http.ResponseWriter, _ *http.Request) {
 // capabilities are what the ecosystem has and this run turned on.
 func (s *Server) capabilities(manager string) Capabilities {
 	c := s.eco.Capabilities(manager)
-	out := Capabilities{Peers: c.Peers, Deprecations: c.Deprecations, Code: c.Code, APIDiff: c.APIDiff, Operations: []string{}}
+	out := Capabilities{Peers: c.Peers, BuildDeps: c.BuildDeps, Deprecations: c.Deprecations, Code: c.Code, APIDiff: c.APIDiff, Operations: []string{}}
 	out.Plan = c.Plan && s.plans != nil
 	out.Explain = c.Explain && out.Plan && s.plans.cfg.Explain != nil
 	if out.Plan {

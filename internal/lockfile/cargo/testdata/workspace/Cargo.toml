@@ -1,0 +1,12 @@
+# A virtual workspace made of path crates only, so that Cargo can check it
+# without a registry.
+[workspace]
+resolver = "2"
+members = ["crates/*"]
+exclude = ["vendor"]
+
+[workspace.package]
+version = "0.3.0"
+
+[workspace.dependencies]
+log = { path = "vendor/log", version = "0.4" }

@@ -117,8 +117,18 @@ func newMCPServer(root string, eco ecosystem.Ecosystem) *mcp.Server {
 				return packageTool(eco, append([]string{"refs"}, run...), in)
 			})
 	}
-	mcp.AddTool(s, &mcp.Tool{Name: "check_problems", Annotations: readOnly,
-		Description: problemsDescription(caps)},
+	problems := "Dependency problems of this repository, one kind at a time."
+	var missing []string
+	if !caps.Peers {
+		missing = append(missing, "peers")
+	}
+	if !caps.Code {
+		missing = append(missing, "undeclared")
+	}
+	if len(missing) > 0 {
+		problems += " Not available for " + info.Name + " projects: " + strings.Join(missing, ", ") + "."
+	}
+	mcp.AddTool(s, &mcp.Tool{Name: "check_problems", Annotations: readOnly, Description: problems},
 		func(_ context.Context, _ *mcp.CallToolRequest, in problemsInput) (*mcp.CallToolResult, any, error) {
 			switch in.Kind {
 			case "drift", "dupes", "peers", "undeclared":
@@ -142,26 +152,11 @@ func newMCPServer(root string, eco ecosystem.Ecosystem) *mcp.Server {
 
 // article puts "a" or "an" before the name of a package.
 func article(noun string) string {
-	if strings.HasPrefix(noun, "npm") { // read letter by letter
+	// "npm" is read letter by letter, so it too takes "an".
+	if strings.HasPrefix(noun, "npm") || strings.ContainsRune("aeiou", rune(noun[0])) {
 		return "an " + noun
 	}
 	return "a " + noun
-}
-
-// problemsDescription names the kinds an ecosystem lacks, if any.
-func problemsDescription(caps ecosystem.Capabilities) string {
-	d := "Dependency problems of this repository, one kind at a time."
-	var missing []string
-	if !caps.Peers {
-		missing = append(missing, "peers")
-	}
-	if !caps.Code {
-		missing = append(missing, "undeclared")
-	}
-	if len(missing) > 0 {
-		d += " Not available for this project: " + strings.Join(missing, ", ") + "."
-	}
-	return d
 }
 
 // argument rejects values that a command would read as a flag.

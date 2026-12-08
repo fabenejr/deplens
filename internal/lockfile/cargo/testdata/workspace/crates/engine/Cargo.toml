@@ -1,0 +1,10 @@
+[package]
+name = "engine"
+version = "1.0.0"
+edition = "2021"
+
+[dependencies]
+log = { workspace = true }
+
+[dev-dependencies]
+testkit = { path = "../../vendor/testkit" }

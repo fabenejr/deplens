@@ -78,24 +78,9 @@ func runUI(args []string, stdout, stderr io.Writer) int {
 	if src := eco.Sources(root, cache.Default(), os.Getenv("GITHUB_TOKEN")); src != nil {
 		explainCfg = &server.ExplainConfig{Sources: *src}
 	}
-	// Without evidence to summarize there is nothing for an AI to do.
+	// Without explain there is nothing for a provider to summarize.
 	if explainCfg != nil {
-		if store, err := aiconfig.Default(); err != nil {
-			fmt.Fprintf(stdout, "AI summaries are off: %v\n", err)
-		} else {
-			cfg := server.AIConfig{Store: store, Provider: *provider, Model: *modelName}
-			if !*noOpen {
-				cfg.Open = openBrowser
-			}
-			switch p, err := srv.EnableAI(cfg); {
-			case err != nil:
-				fmt.Fprintf(stdout, "AI summaries are off: %v\n", err)
-			case p == nil:
-				fmt.Fprintln(stdout, "AI summaries are off: turn them on in the AI settings of the page, or with `deplens auth login`")
-			default:
-				fmt.Fprintf(stdout, "AI summaries: %s (%s), sent only when you ask\n", p.Name(), p.Model())
-			}
-		}
+		enableAI(srv, server.AIConfig{Provider: *provider, Model: *modelName}, !*noOpen, stdout)
 	}
 	srv.EnablePlanning(server.PlanConfig{
 		Files:   files,
@@ -145,6 +130,27 @@ func runUI(args []string, stdout, stderr io.Writer) int {
 		_ = httpSrv.Shutdown(shutdownCtx)
 	}
 	return exitOK
+}
+
+// enableAI turns on the AI settings and says who writes the summaries.
+func enableAI(srv *server.Server, cfg server.AIConfig, open bool, stdout io.Writer) {
+	store, err := aiconfig.Default()
+	if err != nil {
+		fmt.Fprintf(stdout, "AI summaries are off: %v\n", err)
+		return
+	}
+	cfg.Store = store
+	if open {
+		cfg.Open = openBrowser
+	}
+	switch p, err := srv.EnableAI(cfg); {
+	case err != nil:
+		fmt.Fprintf(stdout, "AI summaries are off: %v\n", err)
+	case p == nil:
+		fmt.Fprintln(stdout, "AI summaries are off: turn them on in the AI settings of the page, or with `deplens auth login`")
+	default:
+		fmt.Fprintf(stdout, "AI summaries: %s (%s), sent only when you ask\n", p.Name(), p.Model())
+	}
 }
 
 // openBrowser opens url with the platform's default handler. The URL is built

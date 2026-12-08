@@ -99,9 +99,10 @@ type ImpactSet struct { LockfileDiff, PeerIssues, APIDiff, AffectedRefs ... }
 ```
 cmd/deplens/            entrypoint (cli wiring only)
 internal/model/         domain types, no dependencies
-internal/ecosystem/     what one packaging ecosystem provides (ADR-0022); node/ composes the Node.js parts
-internal/lockfile/      Adapter interface + pnpm/, npm/ implementations
+internal/ecosystem/     what one packaging ecosystem provides (ADR-0022); node/ composes the Node.js parts, rust/ reads Cargo (ADR-0024)
+internal/lockfile/      Adapter interface + pnpm/, npm/, cargo/ implementations
 internal/npmsemver/     npm's version ordering and ranges
+internal/cargosemver/   Cargo's version ordering and requirements
 internal/graph/         queries: why, drift, duplicates, peers
 internal/scanner/       parallel, .gitignore-aware source walk; javascript/ extracts imports with tree-sitter
 internal/refs/          imports resolved against the graph; undeclared imports; noderefs/ adds Node.js rules

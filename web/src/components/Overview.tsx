@@ -89,7 +89,7 @@ function DriftSection() {
           <tbody>
             {res.data.map((d) =>
               d.usages.map((u, i) => (
-                <tr key={d.name + u.workspace} className={i === 0 ? 'group-start' : ''}>
+                <tr key={d.name + u.workspace + u.kind + u.version} className={i === 0 ? 'group-start' : ''}>
                   {i === 0 && (
                     <th scope="row" rowSpan={d.usages.length}>
                       <Link to={{ view: 'package', name: d.name }} className="pkg">

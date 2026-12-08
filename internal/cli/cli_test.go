@@ -108,7 +108,7 @@ func TestEcosystemFlag(t *testing.T) {
 	}
 	for _, cmd := range []string{"drift", "scan", "mcp", "ui"} {
 		code, _, stderr := run(cmd, "-ecosystem", "cobol")
-		if code != exitUsage || !strings.Contains(stderr, `unknown ecosystem "cobol" (supported: node, python)`) {
+		if code != exitUsage || !strings.Contains(stderr, `unknown ecosystem "cobol" (supported: node, rust, python)`) {
 			t.Errorf("%s: code=%d stderr=%q", cmd, code, stderr)
 		}
 	}
@@ -130,5 +130,31 @@ func TestRunDepCommandsJSON(t *testing.T) {
 	}
 	if code != 0 || json.Unmarshal([]byte(stdout), &why) != nil || len(why.Targets) != 1 || len(why.Paths) == 0 {
 		t.Errorf("why JSON: code=%d\n%s", code, stdout)
+	}
+}
+
+// Rust reads the lockfile; the rest says it is not there yet.
+func TestRustCommands(t *testing.T) {
+	const dir = "../lockfile/cargo/testdata/workspace"
+	for _, tt := range []struct {
+		args     []string
+		wantCode int
+		wantOut  string
+		wantErr  string
+	}{
+		{[]string{"why", "log@0.3.9"}, 0, "app → old_log (alias of log@0.3.9) [prod]", ""},
+		{[]string{"why", "codegen"}, 0, "app → codegen@0.1.0 [build]", ""},
+		{[]string{"drift", "-check"}, 1, "log  (0.3.9 ≠ 0.4.22)", ""},
+		{[]string{"dupes"}, 0, "1 duplicated package(s); Use", ""},
+		{[]string{"peers"}, 2, "", "peers: not available for Rust projects"},
+		{[]string{"refs", "log"}, 2, "", "refs: not available for Rust projects"},
+		{[]string{"undeclared"}, 2, "", "undeclared: not available for Rust projects"},
+		{[]string{"plan", "remove", "log"}, 2, "", "plan: not available for Rust projects"},
+		{[]string{"explain", "log"}, 2, "", "explain: not available for Rust projects"},
+	} {
+		code, stdout, stderr := run(append(tt.args, "-dir", dir)...)
+		if code != tt.wantCode || !strings.Contains(stdout, tt.wantOut) || !strings.Contains(stderr, tt.wantErr) {
+			t.Errorf("%v: code=%d stdout=%q stderr=%q", tt.args, code, stdout, stderr)
+		}
 	}
 }
