@@ -52,6 +52,7 @@ See [ADR-0012](adr/0012-incremental-milestones.md) for the rationale.
 - [x] `ai.Provider` + Gemini adapter ([ADR-0017](adr/0017-explaining-changes.md))
 - [x] Anthropic, OpenAI, OpenRouter, Ollama and compatible adapters; `deplens auth` ([ADR-0018](adr/0018-ai-providers-and-credentials.md))
 - [x] `deplens mcp` server and Sign in with ChatGPT ([ADR-0019](adr/0019-mcp-server-and-chatgpt-sign-in.md))
+- [x] AI settings in the web UI ([ADR-0021](adr/0021-ai-settings-in-the-web-ui.md))
 - [x] Registry client (`.npmrc` registries, integrity-checked tarballs, bounded extraction) + on-disk cache
 - [x] Changelog sources: tarball changelog, GitHub Releases, repository `CHANGELOG.md`; budgeted excerpts
 - [x] `.d.ts` API diff between versions, filtered to the symbols your code imports and the types they mention

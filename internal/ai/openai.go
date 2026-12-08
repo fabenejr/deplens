@@ -106,7 +106,7 @@ func (o *openAI) complete(ctx context.Context, body chatRequest) (string, error)
 	if resp.StatusCode != http.StatusOK {
 		msg := fmt.Sprintf("%s answered %s", o.name, resp.Status)
 		if m := errorMessage(raw); m != "" {
-			msg += ": " + clip(m)
+			msg += ": " + clip(redact(m, o.key))
 		}
 		return "", &statusError{code: resp.StatusCode, msg: scrub(errors.New(msg), o.key).Error()}
 	}
@@ -120,7 +120,7 @@ func (o *openAI) complete(ctx context.Context, body chatRequest) (string, error)
 	c := out.Choices[0]
 	switch {
 	case c.Message.Refusal != "":
-		return "", fmt.Errorf("%s refused the request: %s", o.name, clip(c.Message.Refusal))
+		return "", fmt.Errorf("%s refused the request: %s", o.name, clip(redact(c.Message.Refusal, o.key)))
 	case c.FinishReason == "length":
 		return "", fmt.Errorf("the answer from %s was cut off by its length limit", o.name)
 	case c.Message.Content == "":

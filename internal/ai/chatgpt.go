@@ -104,9 +104,9 @@ func (c *chatGPT) send(ctx context.Context, token string, body map[string]any) (
 		if msg == "" {
 			msg = e.Detail
 		}
-		return "", resp.StatusCode, chatGPTError(e.Error.Code, resp.Status+" "+msg)
+		return "", resp.StatusCode, chatGPTError(e.Error.Code, resp.Status+" "+redact(msg, token))
 	}
-	out, err := readStream(io.LimitReader(resp.Body, maxStream))
+	out, err := readStream(io.LimitReader(resp.Body, maxStream), token)
 	return out, resp.StatusCode, err
 }
 
@@ -136,7 +136,7 @@ type streamEvent struct {
 
 // readStream collects the answer from the server-sent events. Only
 // response.completed means success.
-func readStream(r io.Reader) (string, error) {
+func readStream(r io.Reader, token string) (string, error) {
 	var out strings.Builder
 	lines := bufio.NewReader(r)
 	for {
@@ -157,11 +157,11 @@ func readStream(r io.Reader) (string, error) {
 				}
 				return out.String(), nil
 			case "response.failed":
-				return "", chatGPTError(ev.Response.Error.Code, ev.Response.Error.Message)
+				return "", chatGPTError(ev.Response.Error.Code, redact(ev.Response.Error.Message, token))
 			case "response.incomplete":
 				return "", errors.New("the model stopped before finishing its answer")
 			case "error":
-				return "", chatGPTError(ev.Code, ev.Message)
+				return "", chatGPTError(ev.Code, redact(ev.Message, token))
 			}
 		}
 		if err != nil {

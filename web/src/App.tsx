@@ -1,5 +1,6 @@
 import { useApi } from './api/client'
 import type { Overview as OverviewData } from './api/types'
+import { AISettings } from './components/AISettings'
 import { Focus } from './components/Focus'
 import { Link } from './components/Link'
 import { Overview } from './components/Overview'
@@ -26,6 +27,9 @@ export function App() {
           </p>
         )}
         <Search />
+        <Link to={{ view: 'ai' }} className="bar-link">
+          AI settings
+        </Link>
       </header>
 
       <main>
@@ -33,6 +37,10 @@ export function App() {
           <div className="page">
             {overview.status === 'loading' && <Loading />}
             {overview.status === 'error' && <ErrorNote error={overview.error} />}
+          </div>
+        ) : route.view === 'ai' ? (
+          <div className="page">
+            <AISettings />
           </div>
         ) : route.view === 'package' ? (
           <div className="page">

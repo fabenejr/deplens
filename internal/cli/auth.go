@@ -11,7 +11,6 @@ import (
 	"os/signal"
 	"strconv"
 	"strings"
-	"time"
 
 	"golang.org/x/term"
 
@@ -52,9 +51,6 @@ var (
 	authInput io.Reader = os.Stdin
 	openURL             = openBrowser
 )
-
-// loginTimeout is how long the browser sign-in is waited for.
-const loginTimeout = 5 * time.Minute
 
 type authCmd struct {
 	out, errw io.Writer
@@ -100,10 +96,11 @@ func runAuth(args []string, stdout, stderr io.Writer) int {
 		}
 		return a.status()
 	case cmd == "logout" && fs.NArg() == 2:
-		if arg == ai.ChatGPTID {
-			a.revoke()
+		unconfirmed, err := a.store.SignOut(context.Background(), arg, newChatGPT(nil))
+		if unconfirmed != nil {
+			fmt.Fprintf(a.out, "warning: OpenAI did not confirm the sign-out (%v); you can disconnect deplens in ChatGPT's settings\n", unconfirmed)
 		}
-		if err := a.store.Logout(arg); err != nil {
+		if err != nil {
 			return a.fail(err)
 		}
 		fmt.Fprintf(a.out, "forgot %s and deleted its saved key\n", arg)
@@ -187,7 +184,7 @@ func (a *authCmd) login(id string) int {
 		fmt.Fprintln(a.out, "Sign in to OpenRouter in the browser and approve deplens:")
 		interrupted, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 		defer stop()
-		ctx, cancel := context.WithTimeout(interrupted, loginTimeout)
+		ctx, cancel := context.WithTimeout(interrupted, aiconfig.LoginTimeout)
 		defer cancel()
 		set.Key, err = aiconfig.NewOpenRouter(a.show).Login(ctx)
 	case id == ai.AnthropicID:
@@ -204,14 +201,7 @@ func (a *authCmd) login(id string) int {
 	if err != nil {
 		return a.fail(err)
 	}
-	if set.Key == "" && !spec.KeyOptional {
-		return a.fail(fmt.Errorf("no key given; nothing was saved"))
-	}
-	p, err := ai.New(set) // validate before saving
-	if err != nil {
-		return a.fail(err)
-	}
-	where, err := a.store.Login(set)
+	p, where, err := a.store.Connect(set, false)
 	if err != nil {
 		return a.fail(err)
 	}
@@ -294,17 +284,7 @@ func (a *authCmd) test() int {
 	fmt.Fprintf(a.out, "sending a tiny request to %s (%s); it uses your account\n", p.Name(), p.Model())
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
-	_, err = p.Generate(ctx, ai.Request{
-		System: "You answer in JSON.",
-		Prompt: `Reply with {"answer": "ok"}.`,
-		Schema: map[string]any{
-			"type":                 "object",
-			"properties":           map[string]any{"answer": map[string]any{"type": "string"}},
-			"required":             []string{"answer"},
-			"additionalProperties": false,
-		},
-	})
-	if err != nil {
+	if err := aiconfig.Check(ctx, p); err != nil {
 		return a.fail(err)
 	}
 	fmt.Fprintln(a.out, "ok: the provider answered")
@@ -341,29 +321,17 @@ func (a *authCmd) loginChatGPT() int {
 	}
 	interrupted, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
-	ctx, cancel := context.WithTimeout(interrupted, loginTimeout)
+	ctx, cancel := context.WithTimeout(interrupted, aiconfig.LoginTimeout)
 	defer cancel()
 	fmt.Fprintln(a.out, "Continue with ChatGPT in the browser:")
-	flow := newChatGPT(a.show)
-	tokens, err := flow.SignIn(ctx, id.ClientID, id.HostID)
+	signIn, err := aiconfig.SignInChatGPT(ctx, newChatGPT(a.show), id, a.model)
+	if len(signIn.Models) > 0 {
+		fmt.Fprintf(a.out, "models of your account: %s\n", strings.Join(signIn.Models, ", "))
+	}
 	if err != nil {
 		return a.fail(err)
 	}
-	model := a.model
-	if model == "" {
-		models, err := flow.Models(ctx, tokens.Access)
-		if err != nil {
-			return a.fail(fmt.Errorf("listing the models of your account: %w; sign in again with -model", err))
-		}
-		if len(models) == 0 {
-			return a.fail(errors.New("your account lists no models; sign in again with -model"))
-		}
-		model = models[0]
-		fmt.Fprintf(a.out, "models of your account: %s\n", strings.Join(models, ", "))
-	}
-	if _, err := ai.New(ai.Settings{Provider: ai.ChatGPTID, Model: model, Tokens: noToken{}}); err != nil {
-		return a.fail(err)
-	}
+	tokens, model := signIn.Tokens, signIn.Model
 	where, err := a.store.LoginChatGPT(tokens, model)
 	if err != nil {
 		return a.fail(err)
@@ -374,18 +342,4 @@ func (a *authCmd) loginChatGPT() int {
 	}
 	fmt.Fprintf(a.out, "You're using your ChatGPT plan: eligible usage in deplens counts against it.\nManage usage: %s\n", ai.ChatGPTUsageURL)
 	return exitOK
-}
-
-// noToken lets a model name be validated before anything is saved.
-type noToken struct{}
-
-func (noToken) Token(context.Context) (string, error) { return "", ai.ErrNoKey }
-
-// revoke ends the ChatGPT session before it is forgotten.
-func (a *authCmd) revoke() {
-	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
-	defer cancel()
-	if err := a.store.RevokeChatGPT(ctx, newChatGPT(nil)); err != nil {
-		fmt.Fprintf(a.out, "warning: OpenAI did not confirm the sign-out (%v); you can disconnect deplens in ChatGPT's settings\n", err)
-	}
 }

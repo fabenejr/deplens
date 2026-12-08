@@ -16,6 +16,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/fabenejr/deplens/internal/aiconfig"
 	"github.com/fabenejr/deplens/internal/cache"
 	"github.com/fabenejr/deplens/internal/changelog"
 	"github.com/fabenejr/deplens/internal/explain"
@@ -78,14 +79,21 @@ func runUI(args []string, stdout, stderr io.Writer) int {
 		Changelog: changelog.NewFetcher(os.Getenv("GITHUB_TOKEN"), c),
 		Cache:     c,
 	}}
-	switch p, err := aiProvider(*provider, *modelName); {
-	case err != nil:
+	if store, err := aiconfig.Default(); err != nil {
 		fmt.Fprintf(stdout, "AI summaries are off: %v\n", err)
-	case p == nil:
-		fmt.Fprintln(stdout, "AI summaries are off: run `deplens auth login` to turn them on")
-	default:
-		explainCfg.Provider = p
-		fmt.Fprintf(stdout, "AI summaries: %s (%s), sent only when you ask\n", p.Name(), p.Model())
+	} else {
+		cfg := server.AIConfig{Store: store, Provider: *provider, Model: *modelName}
+		if !*noOpen {
+			cfg.Open = openBrowser
+		}
+		switch p, err := srv.EnableAI(cfg); {
+		case err != nil:
+			fmt.Fprintf(stdout, "AI summaries are off: %v\n", err)
+		case p == nil:
+			fmt.Fprintln(stdout, "AI summaries are off: turn them on in the AI settings of the page, or with `deplens auth login`")
+		default:
+			fmt.Fprintf(stdout, "AI summaries: %s (%s), sent only when you ask\n", p.Name(), p.Model())
+		}
 	}
 	srv.EnablePlanning(server.PlanConfig{
 		Files:   files,

@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
 
-export type Route = { view: 'overview' } | { view: 'package'; name: string; version?: string } | { view: 'plan'; id: string }
+export type Route = { view: 'overview' } | { view: 'ai' } | { view: 'package'; name: string; version?: string } | { view: 'plan'; id: string }
 
 function parse(): Route {
   const q = new URLSearchParams(window.location.search)
+  if (q.get('settings') === 'ai') return { view: 'ai' }
   const plan = q.get('plan')
   if (plan) return { view: 'plan', id: plan }
   const name = q.get('package')
@@ -12,6 +13,7 @@ function parse(): Route {
 
 export function href(route: Route): string {
   if (route.view === 'overview') return '/'
+  if (route.view === 'ai') return '/?settings=ai'
   if (route.view === 'plan') return `/?${new URLSearchParams({ plan: route.id }).toString()}`
   const q = new URLSearchParams({ package: route.name })
   if (route.version) q.set('version', route.version)

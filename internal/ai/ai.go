@@ -50,12 +50,21 @@ func httpClient() *http.Client {
 	}
 }
 
+// redact removes the key from a server's message. It must run before clip,
+// which could otherwise cut the key in half and leave part of it.
+func redact(s, key string) string {
+	if key == "" {
+		return s
+	}
+	return strings.ReplaceAll(s, key, "[key]")
+}
+
 // scrub removes the key from an error, should anything ever echo it.
 func scrub(err error, key string) error {
 	if key == "" || !strings.Contains(err.Error(), key) {
 		return err
 	}
-	return errors.New(strings.ReplaceAll(err.Error(), key, "[key]"))
+	return errors.New(redact(err.Error(), key))
 }
 
 func clip(s string) string {

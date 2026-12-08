@@ -141,6 +141,10 @@ Workspaces are spheres, packages are cubes and the one you opened is the red dia
 
 Motion stops if your system asks for reduced motion. The UI follows your system's light or dark theme.
 
+### AI settings
+
+**AI settings** in the top bar sets up who writes the optional summaries: pick a provider and model, paste a key or sign in through the browser, then test it or sign out. It takes effect at once, and the page says when `-provider`, `-model` or an environment variable wins over what you saved ([ADR-0021](docs/adr/0021-ai-settings-in-the-web-ui.md)).
+
 ### Previewing a change
 
 Your package manager resolves the change in a temporary copy. You see the file diffs, the versions that move, the problems fixed or introduced and the code that imports what changes.
@@ -288,6 +292,8 @@ deplens compares the TypeScript declarations of both versions, filtered to the s
 ## AI (optional)
 
 Everything above works without AI. With a provider configured, deplens can also summarize the evidence of an upgrade. You see the exact text before it is sent, it contains no file paths or source code, and every claim either cites an evidence id (`D1`, `E2`) or is marked as a guess ([ADR-0017](docs/adr/0017-explaining-changes.md)).
+
+Set a provider up in the [AI settings](#ai-settings) of the web UI, or in the terminal:
 
 ```sh
 deplens auth login               # pick a provider from a list

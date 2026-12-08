@@ -52,7 +52,7 @@ data: {"type":"response.completed"}
 		"limit":  {`data: {"type":"response.failed","response":{"error":{"code":"subscription_sharing_usage_limit_exceeded"}}}` + "\n", ChatGPTUsageURL},
 		"refuse": {`data: {"type":"response.refusal.delta","delta":"no"}` + "\n", "refused"},
 	} {
-		if _, err := readStream(strings.NewReader(c.stream)); err == nil || !strings.Contains(err.Error(), c.want) {
+		if _, err := readStream(strings.NewReader(c.stream), ""); err == nil || !strings.Contains(err.Error(), c.want) {
 			t.Errorf("%s: %v", name, err)
 		}
 	}

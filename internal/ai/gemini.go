@@ -115,7 +115,7 @@ func (g *Gemini) Generate(ctx context.Context, req Request) (string, error) {
 	if resp.StatusCode != http.StatusOK {
 		msg := resp.Status
 		if jerr == nil && out.Error != nil && out.Error.Message != "" {
-			msg = fmt.Sprintf("%s: %s", resp.Status, clip(out.Error.Message))
+			msg = fmt.Sprintf("%s: %s", resp.Status, clip(redact(out.Error.Message, g.key)))
 		}
 		return "", scrub(fmt.Errorf("gemini answered %s", msg), g.key)
 	}

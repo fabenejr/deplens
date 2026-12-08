@@ -75,9 +75,9 @@ func explainServer(t *testing.T, provider ai.Provider) (*Server, string) {
 	t.Helper()
 	s, _ := planServer(t, fixture)
 	s.plans.cfg.Explain = &ExplainConfig{
-		Sources:  explain.Sources{Registry: fakeRegistry(t), Cache: cache.New(t.TempDir())},
-		Provider: provider,
+		Sources: explain.Sources{Registry: fakeRegistry(t), Cache: cache.New(t.TempDir())},
 	}
+	s.SetProvider(provider)
 	p := &planner.Plan{
 		ID: "plan1", Op: planner.Op{Kind: planner.OpUpdate, Package: "lib"},
 		Versions: []planner.VersionChange{
@@ -114,10 +114,10 @@ func TestExplainPlan(t *testing.T) {
 	}
 
 	// The AI call must name the payload that was shown.
-	if rec := post(t, s, "/api/plans/"+id+"/explain/ai", `{"package":"lib","payloadHash":"other"}`, nil); rec.Code != 409 || prov.calls != 0 {
+	if rec := post(t, s, "/api/plans/"+id+"/explain/ai", `{"package":"lib","payloadHash":"other","provider":"stub","model":"m"}`, nil); rec.Code != 409 || prov.calls != 0 {
 		t.Fatalf("stale hash: %d calls %d", rec.Code, prov.calls)
 	}
-	rec = post(t, s, "/api/plans/"+id+"/explain/ai", `{"package":"lib","payloadHash":"`+x.Payload.Hash+`"}`, nil)
+	rec = post(t, s, "/api/plans/"+id+"/explain/ai", `{"package":"lib","payloadHash":"`+x.Payload.Hash+`","provider":"stub","model":"m"}`, nil)
 	if rec.Code != 200 || prov.calls != 1 {
 		t.Fatalf("ai: %d %s", rec.Code, rec.Body)
 	}

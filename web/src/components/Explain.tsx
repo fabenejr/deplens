@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { apiPost, asApiError, type ApiError } from '../api/client'
 import type { AIItem, AIReport, APIChange, Excerpt, ExplainTarget, Explanation, Plan } from '../api/types'
+import { Link } from './Link'
 import { ErrorNote } from './Status'
 
 const SEVERITY: Record<AIItem['severity'], string> = {
@@ -229,8 +230,8 @@ function Summary({ planID, x }: { planID: string; x: Explanation }) {
   if (!x.provider) {
     return (
       <p className="explain-ai muted">
-        For a summary of this evidence by an AI model, run <code>deplens auth login</code> and start deplens again. Each claim will
-        cite the entries below.
+        For a summary of this evidence by an AI model, <Link to={{ view: 'ai' }}>choose a provider in the AI settings</Link>, then
+        compare again. Each claim will cite the entries below.
       </p>
     )
   }
@@ -243,6 +244,8 @@ function Summary({ planID, x }: { planID: string; x: Explanation }) {
       const report = await apiPost<AIReport>(`plans/${encodeURIComponent(planID)}/explain/ai`, {
         package: x.evidence.package,
         payloadHash: x.payload.hash,
+        provider: provider.name,
+        model: provider.model,
       })
       setAsk({ status: 'done', report })
     } catch (e) {
@@ -277,6 +280,9 @@ function Summary({ planID, x }: { planID: string; x: Explanation }) {
         {ask.status === 'sending' ? `Waiting for ${provider.model}…` : `Send to ${provider.model}`}
       </button>
       {ask.status === 'error' && <ErrorNote error={ask.error} />}
+      <p className="muted">
+        <Link to={{ view: 'ai' }}>Change the provider or model</Link>
+      </p>
     </div>
   )
 }
