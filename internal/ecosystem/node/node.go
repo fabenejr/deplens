@@ -63,6 +63,9 @@ func (Ecosystem) Detect(root string) bool {
 	return false
 }
 
+// Lockfiles implements ecosystem.Ecosystem.
+func (Ecosystem) Lockfiles() []string { return []string{pnpm.FileName, npm.FileName} }
+
 // Load implements ecosystem.Ecosystem.
 func (Ecosystem) Load(root string) (*model.Graph, error) { return lockfile.Load(root, adapters...) }
 

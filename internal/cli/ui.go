@@ -2,6 +2,7 @@ package cli
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
@@ -25,6 +26,20 @@ import (
 	"github.com/fabenejr/deplens/internal/webui"
 )
 
+// session is what "ui -json" prints once the server is listening (ADR-0025).
+type session struct {
+	APIVersion int    `json:"apiVersion"`
+	Version    string `json:"version"`
+	// URL is the loopback origin, without a path.
+	URL   string `json:"url"`
+	Token string `json:"token"`
+}
+
+// uiContext ends when the server should stop; tests replace it.
+var uiContext = func() (context.Context, context.CancelFunc) {
+	return signal.NotifyContext(context.Background(), os.Interrupt)
+}
+
 func runUI(args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("ui", flag.ContinueOnError)
 	fs.SetOutput(stderr)
@@ -32,6 +47,7 @@ func runUI(args []string, stdout, stderr io.Writer) int {
 	port := fs.Int("port", 0, "port to listen on (0 picks a free one)")
 	noOpen := fs.Bool("no-open", false, "do not open the browser")
 	noCode := fs.Bool("no-code", false, "skip scanning source files for imports")
+	jsonOut := fs.Bool("json", false, "print the address, session token and API version as one JSON line on stdout, for programs; messages go to stderr")
 	provider := fs.String("provider", "", "AI provider for summaries (see deplens auth)")
 	modelName := fs.String("model", "", "AI model")
 	ecoID := ecosystemFlag(fs)
@@ -42,18 +58,25 @@ func runUI(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stderr, "deplens: -port must be between 0 and 65535")
 		return exitUsage
 	}
+	// With -json, stdout carries the session and nothing else.
+	info := stdout
+	if *jsonOut {
+		info = stderr
+	}
 
 	eco, ok := selectEcosystem(*dir, *ecoID, stderr)
 	if !ok {
 		return exitUsage
 	}
-	g, ok := loadGraph(eco, *dir, stderr)
-	if !ok {
-		return exitProblems
-	}
 	root, err := filepath.Abs(*dir)
 	if err != nil {
 		root = *dir
+	}
+	// Taken before reading, so a change made while scanning is not missed.
+	read := server.LockfileSignature(root, eco.Lockfiles())
+	g, ok := loadGraph(eco, *dir, stderr)
+	if !ok {
+		return exitProblems
 	}
 	var code *refs.Index
 	var files []scanner.FileResult
@@ -64,13 +87,20 @@ func runUI(args []string, stdout, stderr io.Writer) int {
 			files = []scanner.FileResult{}
 		}
 		code = scan.Index(g, root, files)
-		fmt.Fprintf(stdout, "scanned %d source file(s) with imports in %s\n", code.Files, time.Since(start).Round(10*time.Millisecond))
+		fmt.Fprintf(info, "scanned %d source file(s) with imports in %s\n", code.Files, time.Since(start).Round(10*time.Millisecond))
 	}
 	srv, err := server.New(eco, g, code, root, webui.FS())
 	if err != nil {
 		fmt.Fprintf(stderr, "deplens: %v\n", err)
 		return exitProblems
 	}
+	srv.Version = Version
+	srv.EnableReload(server.ReloadConfig{
+		Load:      func() (*model.Graph, error) { return eco.Load(root) },
+		Lockfiles: eco.Lockfiles(),
+		Files:     files,
+		Read:      read,
+	})
 	// Plans run in a temporary copy; only the user's click applies one.
 	// Explaining reads public registry and GitHub data; the AI provider is
 	// called only when the user asks, with the payload they were shown.
@@ -80,13 +110,9 @@ func runUI(args []string, stdout, stderr io.Writer) int {
 	}
 	// Without explain there is nothing for a provider to summarize.
 	if explainCfg != nil {
-		enableAI(srv, server.AIConfig{Provider: *provider, Model: *modelName}, !*noOpen, stdout)
+		enableAI(srv, server.AIConfig{Provider: *provider, Model: *modelName}, !*noOpen, info)
 	}
-	srv.EnablePlanning(server.PlanConfig{
-		Files:   files,
-		Load:    func() (*model.Graph, error) { return eco.Load(root) },
-		Explain: explainCfg,
-	})
+	srv.EnablePlanning(server.PlanConfig{Files: files, Explain: explainCfg})
 
 	// Loopback only (ADR-0003).
 	ln, err := net.Listen("tcp", net.JoinHostPort("127.0.0.1", strconv.Itoa(*port)))
@@ -94,7 +120,8 @@ func runUI(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "deplens: %v\n", err)
 		return exitProblems
 	}
-	url := fmt.Sprintf("http://%s/#token=%s", ln.Addr().String(), srv.Token())
+	origin := "http://" + ln.Addr().String()
+	url := origin + "/#token=" + srv.Token()
 	httpSrv := &http.Server{
 		Handler:           srv.Handler(),
 		ReadHeaderTimeout: 5 * time.Second,
@@ -103,18 +130,27 @@ func runUI(args []string, stdout, stderr io.Writer) int {
 		IdleTimeout:       60 * time.Second,
 	}
 
-	fmt.Fprintf(stdout, "deplens is serving %s (%s, %d nodes)\n", root, g.Manager, len(g.Nodes()))
+	fmt.Fprintf(info, "deplens is serving %s (%s, %d nodes)\n", root, g.Manager, len(g.Nodes()))
 	if !webui.Embedded {
-		fmt.Fprintln(stdout, "note: built without the web UI (see CONTRIBUTING); only a placeholder page is served")
+		fmt.Fprintln(info, "note: built without the web UI (see CONTRIBUTING); only a placeholder page is served")
 	}
-	fmt.Fprintf(stdout, "open: %s\npress Ctrl+C to stop\n", url)
+	if *jsonOut {
+		// The token appears only here, so a client can log stderr as it is.
+		err := json.NewEncoder(stdout).Encode(session{APIVersion: server.APIVersion, Version: Version, URL: origin, Token: srv.Token()})
+		if err != nil {
+			fmt.Fprintf(stderr, "deplens: %v\n", err)
+			return exitProblems
+		}
+	} else {
+		fmt.Fprintf(stdout, "open: %s\npress Ctrl+C to stop\n", url)
+	}
 	if !*noOpen {
 		if err := openBrowser(url); err != nil {
-			fmt.Fprintf(stderr, "deplens: could not open the browser (%v); open the URL above\n", err)
+			fmt.Fprintf(stderr, "deplens: could not open the browser: %v\n", err)
 		}
 	}
 
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	ctx, stop := uiContext()
 	defer stop()
 	errc := make(chan error, 1)
 	go func() { errc <- httpSrv.Serve(ln) }()

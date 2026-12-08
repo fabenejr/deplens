@@ -40,14 +40,14 @@ func planServer(t *testing.T, root string) (*Server, *int) {
 		t.Fatal(err)
 	}
 	loads := 0
-	s.EnablePlanning(PlanConfig{
-		Files:  files,
-		Runner: noopRunner{},
+	s.EnableReload(ReloadConfig{
+		Files: files,
 		Load: func() (*model.Graph, error) {
 			loads++
 			return pnpm.Adapter{}.Load(root)
 		},
 	})
+	s.EnablePlanning(PlanConfig{Files: files, Runner: noopRunner{}})
 	return s, &loads
 }
 

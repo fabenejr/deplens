@@ -4,6 +4,23 @@
 // source: api.go
 
 /**
+ * APIVersion identifies this contract. A client refuses a server whose version
+ * it does not know. It changes when an endpoint, field or meaning is removed or
+ * changed, not when something is added (ADR-0025).
+ */
+export const APIVersion = 1;
+/**
+ * VersionInfo is returned by GET /api/version. Every API version keeps this
+ * endpoint and these fields.
+ */
+export interface VersionInfo {
+  apiVersion: number /* int */;
+  /**
+   * Version is the deplens release.
+   */
+  version: string;
+}
+/**
  * NodeRef describes a graph node referenced by a response.
  */
 export interface NodeRef {
@@ -107,6 +124,11 @@ export interface Overview {
   codeScanned: boolean;
   ecosystem: EcosystemInfo;
   capabilities: Capabilities;
+  /**
+   * ReloadError says why the lockfile on disk could not be read after it
+   * changed; the other fields then describe the last one that could.
+   */
+  reloadError?: string;
 }
 /**
  * DriftUsage is one workspace's direct use of a drifting package.

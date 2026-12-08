@@ -4,6 +4,19 @@ package server
 // are generated from this file (see tygo.yaml), so keep them self-contained
 // (no types from other packages) and stable.
 
+// APIVersion identifies this contract. A client refuses a server whose version
+// it does not know. It changes when an endpoint, field or meaning is removed or
+// changed, not when something is added (ADR-0025).
+const APIVersion = 1
+
+// VersionInfo is returned by GET /api/version. Every API version keeps this
+// endpoint and these fields.
+type VersionInfo struct {
+	APIVersion int `json:"apiVersion"`
+	// Version is the deplens release.
+	Version string `json:"version"`
+}
+
 // NodeRef describes a graph node referenced by a response.
 type NodeRef struct {
 	ID      string `json:"id"`
@@ -85,6 +98,9 @@ type Overview struct {
 	CodeScanned  bool          `json:"codeScanned"`
 	Ecosystem    EcosystemInfo `json:"ecosystem"`
 	Capabilities Capabilities  `json:"capabilities"`
+	// ReloadError says why the lockfile on disk could not be read after it
+	// changed; the other fields then describe the last one that could.
+	ReloadError string `json:"reloadError,omitempty"`
 }
 
 // DriftUsage is one workspace's direct use of a drifting package.

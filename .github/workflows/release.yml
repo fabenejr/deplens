@@ -169,6 +169,9 @@ jobs:
           path: dist
       - name: Checksums and release notes
         run: |
+          # The API contract for other clients (ADR-0025), covered by the
+          # checksums and the attestation like the archives.
+          cp web/src/api/types.ts dist/deplens_api_types.ts
           (cd dist && sha256sum deplens_* >checksums.txt && cat checksums.txt)
           bash .github/scripts/release-notes.sh "$VERSION" >notes.md
       - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2

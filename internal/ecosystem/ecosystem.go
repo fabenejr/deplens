@@ -72,6 +72,8 @@ type Ecosystem interface {
 	Capabilities(manager string) Capabilities
 	// Detect reports whether root holds a lockfile of the ecosystem.
 	Detect(root string) bool
+	// Lockfiles are the names Detect looks for in root.
+	Lockfiles() []string
 	// Load reads that lockfile. The graph must carry its version scheme.
 	Load(root string) (*model.Graph, error)
 	// ValidName reports whether name is a package name. It must refuse
