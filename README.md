@@ -19,7 +19,7 @@ You declared a few dozen packages. Your lockfile installs a thousand. deplens re
 
 <p align="center"><strong>Why is react installed?</strong> Turn the graph, point at a name and follow its path.</p>
 
-> **Version 0.0.1, early stage.** No release is published yet, so you [build it from source](#install). See the [changelog](CHANGELOG.md) and the [roadmap](docs/roadmap.md).
+> **Version 0.1.0, early stage.** [Download it](#install) or build it from source. See the [changelog](CHANGELOG.md) and the [roadmap](docs/roadmap.md).
 
 **Contents:** [Features](#features) · [Ecosystems](#ecosystems) · [Install](#install) · [How to use it](#how-to-use-it) · [The web UI](#the-web-ui) · [Command line](#command-line) · [AI (optional)](#ai-optional) · [How it works](#how-it-works) · [Privacy](#what-leaves-your-machine)
 
@@ -55,7 +55,7 @@ All three work with or without workspaces, on Windows, macOS and Linux. **Python
 
 ### Download a binary
 
-Each file on the [Releases](https://github.com/fabenejr/deplens/releases) page is one program with the web UI inside. You need no Go, C compiler or Node. If no release is listed there yet, [build from source](#build-from-source).
+Each file on the [Releases](https://github.com/fabenejr/deplens/releases) page is one program with the web UI inside. You need no Go, C compiler or Node. You can also [build from source](#build-from-source).
 
 | Your system | File |
 |---|---|
