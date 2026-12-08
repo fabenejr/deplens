@@ -4,6 +4,10 @@ All notable changes to deplens are listed here. The format follows [Keep a Chang
 
 ## Unreleased
 
+## 0.1.0 - 2026-12-08
+
+The first published release.
+
 ### Added
 
 - Prebuilt binaries with the web UI for Linux (x64 and arm64), macOS (Apple silicon and Intel) and Windows (x64), with checksums and build provenance.
