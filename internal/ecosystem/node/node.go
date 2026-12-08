@@ -50,7 +50,7 @@ func (Ecosystem) Capabilities(manager string) ecosystem.Capabilities {
 	if manager == "pnpm" {
 		ops = append(ops, planner.OpCatalog)
 	}
-	return ecosystem.Capabilities{Peers: true, Code: true, Plan: true, Explain: true, APIDiff: true, Operations: ops}
+	return ecosystem.Capabilities{Peers: true, Deprecations: true, Code: true, Plan: true, Explain: true, APIDiff: true, Operations: ops}
 }
 
 // Detect implements ecosystem.Ecosystem.

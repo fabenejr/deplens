@@ -75,7 +75,7 @@ func runWhy(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stderr, "usage: deplens why [flags] <package>[@version]")
 		return exitUsage
 	}
-	_, g, code := f.open(stderr)
+	eco, g, code := f.open(stderr)
 	if g == nil {
 		return code
 	}
@@ -85,10 +85,10 @@ func runWhy(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "deplens: %s is not installed\n", f.fs.Arg(0))
 		return exitProblems
 	}
-	return finish(f, stdout, stderr, res, 0, func() { printWhy(stdout, g, res) })
+	return finish(f, stdout, stderr, res, 0, func() { printWhy(stdout, g, res, eco.Capabilities(g.Manager).Peers) })
 }
 
-func printWhy(w io.Writer, g *model.Graph, res graph.WhyResult) {
+func printWhy(w io.Writer, g *model.Graph, res graph.WhyResult, peers bool) {
 	instances := map[string]int{}
 	for _, t := range res.Targets {
 		instances[t.Label()]++
@@ -96,7 +96,11 @@ func printWhy(w io.Writer, g *model.Graph, res graph.WhyResult) {
 	for _, label := range sortedKeys(toSet(instances)) {
 		extra := ""
 		if instances[label] > 1 {
-			extra = fmt.Sprintf(" (%d instances: different peer dependencies)", instances[label])
+			why := "different peer dependencies"
+			if !peers {
+				why = "different sources"
+			}
+			extra = fmt.Sprintf(" (%d instances: %s)", instances[label], why)
 		}
 		fmt.Fprintf(w, "%s%s\n", label, extra)
 	}

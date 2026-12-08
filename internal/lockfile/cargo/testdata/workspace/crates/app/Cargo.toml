@@ -1,0 +1,21 @@
+[package]
+name = "app"
+version.workspace = true
+edition = "2021"
+
+[dependencies]
+engine = { path = "../engine" }
+log.workspace = true
+old_log = { package = "log", path = "../../vendor/log-0.3", version = "0.3" }
+extra = { path = "../../vendor/extra", optional = true }
+
+[build-dependencies]
+codegen = { path = "../../vendor/codegen" }
+
+[dev-dependencies]
+testkit = { path = "../../vendor/testkit" }
+# Also a normal dependency: one link is enough.
+engine = { path = "../engine" }
+
+[target.'cfg(windows)'.dependencies]
+winshim = { path = "../../vendor/winshim" }

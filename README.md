@@ -31,7 +31,7 @@ You declared a few dozen packages. Your lockfile installs a thousand. deplens re
 | What changed between two versions? | "What changes in …" | `deplens explain zod` |
 | Can my AI assistant ask these? | | `deplens mcp` |
 
-Today it reads **Node.js** projects that use **pnpm** (`pnpm-lock.yaml` 9.x) or **npm** (`package-lock.json` v2 or v3), with or without workspaces, on Windows, macOS and Linux. Support for Python and Rust is planned.
+Today it reads **Node.js** projects that use **pnpm** (`pnpm-lock.yaml` 9.x) or **npm** (`package-lock.json` v2 or v3), with or without workspaces, on Windows, macOS and Linux. It also reads **Rust** projects (`Cargo.lock`) for `why`, `drift`, `dupes`, the web UI and the MCP server, without needing Cargo; code references, change previews and `explain` are not there for Rust yet. Support for Python is planned.
 
 ## Install
 
@@ -372,7 +372,7 @@ The UI listens on `127.0.0.1` only and every request needs the token from the pr
 ## Not supported yet
 
 - Yarn and Bun lockfiles.
-- Python, Rust and other ecosystems: only JavaScript and TypeScript projects are read so far.
+- Python and other ecosystems. For Rust: `refs`, `undeclared`, `plan` and `explain`.
 - Finding declared dependencies that nothing uses.
 - `overrides`, `resolutions` and named pnpm catalogs.
 - In `explain`: private registries that require authentication, `@types/*` packages and subpath exports.

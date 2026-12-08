@@ -6,10 +6,11 @@ import (
 
 	"github.com/fabenejr/deplens/internal/ecosystem"
 	"github.com/fabenejr/deplens/internal/ecosystem/node"
+	"github.com/fabenejr/deplens/internal/ecosystem/rust"
 )
 
 // all is every ecosystem; a new one belongs here and in package cli.
-var all = []ecosystem.Ecosystem{node.Ecosystem{}}
+var all = []ecosystem.Ecosystem{node.Ecosystem{}, rust.Ecosystem{}}
 
 func TestCapabilitiesMatchParts(t *testing.T) {
 	for _, e := range all {
@@ -48,6 +49,10 @@ func TestSelect(t *testing.T) {
 		if err != nil || e.Info().ID != "node" || len(detected) != tt.detected {
 			t.Errorf("%s: %v %d %v", tt.name, e, len(detected), err)
 		}
+	}
+	const cargo = "../lockfile/cargo/testdata/workspace"
+	if e, _, err := ecosystem.Select(cargo, "", all...); err != nil || e.Info().ID != "rust" {
+		t.Errorf("cargo: %v %v", e, err)
 	}
 	if _, _, err := ecosystem.Select(pnpm, "cobol", all...); !errors.Is(err, ecosystem.ErrUnknown) {
 		t.Errorf("unknown: %v", err)

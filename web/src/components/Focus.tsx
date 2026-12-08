@@ -35,7 +35,7 @@ export function Focus({ name, version }: { name: string; version?: string }) {
               {v}
             </Link>
           ))}
-          {d.instances.length > d.versions.length && !version && <span className="muted">{d.instances.length} copies, resolved with different peers</span>}
+          {d.instances.length > d.versions.length && !version && <span className="muted">{d.instances.length} copies, {capabilities.peers ? 'resolved with different peers' : 'from different sources'}</span>}
         </nav>
         {d.deprecated && (
           <p className="deprecation" role="note">
@@ -92,12 +92,12 @@ function Origin({ detail: d }: { detail: PackageDetail }) {
 }
 
 function Relations({ title, empty, edges, side, nodes }: { title: string; empty: string; edges: EdgeRef[]; side: 'from' | 'to'; nodes: Record<string, NodeRef> }) {
-  // One row per related node and kind, even when several instances share it.
+  // One row per related node, kind and name, even when several instances share it.
   const rows = new Map<string, { node: NodeRef; kind: Kind; alias?: string; specifier?: string }>()
   for (const e of edges) {
     const node = nodes[e[side]]
     if (!node) continue
-    rows.set(`${node.label}|${e.kind}`, { node, kind: e.kind, alias: e.alias, specifier: e.specifier })
+    rows.set(`${node.label}|${e.kind}|${e.alias ?? ''}`, { node, kind: e.kind, alias: e.alias, specifier: e.specifier })
   }
   const sorted = [...rows.values()].sort((a, b) => a.node.label.localeCompare(b.node.label))
   return (
@@ -110,7 +110,7 @@ function Relations({ title, empty, edges, side, nodes }: { title: string; empty:
       ) : (
         <ul>
           {sorted.map(({ node, kind, alias, specifier }) => (
-            <li key={`${node.label}|${kind}`}>
+            <li key={`${node.label}|${kind}|${alias ?? ''}`}>
               <KindMark kind={kind} />
               {node.kind === 'workspace' ? (
                 <span className="workspace-name">{node.label}</span>
