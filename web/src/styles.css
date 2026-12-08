@@ -15,6 +15,7 @@
   --k-dev: #8f6400;
   --k-peer: #a82e73;
   --k-optional: #16735f;
+  --k-build: #5b6675;
   --bad: #bd2f1c;
   --add: #e0f1e6;
   --del: #fbe4e0;
@@ -57,6 +58,7 @@
     --k-dev: #e0ae4a;
     --k-peer: #ee7fbb;
     --k-optional: #55c9ae;
+    --k-build: #a9b4c2;
     --bad: #ff8573;
     --add: #15372a;
     --del: #43211f;
@@ -530,6 +532,9 @@ tr.group-start > * {
 .kind-optional {
   border-top: 2px dotted var(--k-optional);
 }
+.kind-build {
+  border-top: 2px dashed var(--k-build);
+}
 
 .kind-filter {
   display: flex;
@@ -586,6 +591,10 @@ tr.group-start > * {
 .stroke-optional {
   stroke: var(--k-optional);
   stroke-dasharray: 2 4;
+}
+.stroke-build {
+  stroke: var(--k-build);
+  stroke-dasharray: 10 3 2 3;
 }
 
 /* ---------- focus mode ---------- */

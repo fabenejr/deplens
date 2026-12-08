@@ -32,6 +32,12 @@ jobs:
         run: go vet ./...
       - name: Test
         run: go test -race ./...
+      # The runner image ships Cargo; nothing in the fixtures is compiled.
+      - name: Compare with cargo tree
+        if: runner.os == 'Linux'
+        env:
+          DEPLENS_CARGO_TEST: "1"
+        run: go test -count=1 -v -run CargoTree ./internal/lockfile/cargo
       - name: Build
         run: go build -o bin/ ./cmd/deplens
       - name: Smoke test

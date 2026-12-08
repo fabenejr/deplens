@@ -18,7 +18,7 @@ type NodeRef struct {
 type EdgeRef struct {
 	From      string `json:"from"`
 	To        string `json:"to"`
-	Kind      string `json:"kind" tstype:"'prod' | 'dev' | 'optional' | 'peer'"`
+	Kind      string `json:"kind" tstype:"'prod' | 'dev' | 'optional' | 'peer' | 'build'"`
 	Alias     string `json:"alias,omitempty"`
 	Specifier string `json:"specifier,omitempty"`
 }
@@ -58,11 +58,15 @@ type EcosystemInfo struct {
 // Capabilities say which features this run has, so the UI leaves out the
 // others.
 type Capabilities struct {
-	Peers   bool `json:"peers"`
-	Code    bool `json:"code"`
-	Plan    bool `json:"plan"`
-	Explain bool `json:"explain"`
-	APIDiff bool `json:"apiDiff"`
+	Peers bool `json:"peers"`
+	// BuildDeps says dependencies can be build-only.
+	BuildDeps bool `json:"buildDeps"`
+	// Deprecations says the lockfile records deprecated versions.
+	Deprecations bool `json:"deprecations"`
+	Code         bool `json:"code"`
+	Plan         bool `json:"plan"`
+	Explain      bool `json:"explain"`
+	APIDiff      bool `json:"apiDiff"`
 	// Operations are the changes a plan can make.
 	Operations []string `json:"operations" tstype:"('update' | 'remove' | 'replace' | 'align' | 'catalog')[]"`
 }
@@ -85,7 +89,7 @@ type DriftUsage struct {
 	Workspace string `json:"workspace"`
 	Version   string `json:"version"`
 	Specifier string `json:"specifier,omitempty"`
-	Kind      string `json:"kind" tstype:"'prod' | 'dev' | 'optional' | 'peer'"`
+	Kind      string `json:"kind" tstype:"'prod' | 'dev' | 'optional' | 'peer' | 'build'"`
 }
 
 // DriftItem is returned in a list by GET /api/drift.
@@ -271,7 +275,7 @@ type VersionChange struct {
 type DirectChange struct {
 	Workspace     string `json:"workspace"`
 	Package       string `json:"package"`
-	Kind          string `json:"kind" tstype:"'prod' | 'dev' | 'optional' | 'peer'"`
+	Kind          string `json:"kind" tstype:"'prod' | 'dev' | 'optional' | 'peer' | 'build'"`
 	BeforeSpec    string `json:"beforeSpec,omitempty"`
 	BeforeVersion string `json:"beforeVersion,omitempty"`
 	AfterSpec     string `json:"afterSpec,omitempty"`

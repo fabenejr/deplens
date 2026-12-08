@@ -39,11 +39,15 @@ type Info struct {
 // Capabilities say which features an ecosystem has, so the CLI and the web
 // UI leave out the others.
 type Capabilities struct {
-	Peers   bool // peer dependencies
-	Code    bool // imports in the source code
-	Plan    bool // simulating and applying changes
-	Explain bool // changelog and AI summary of an upgrade
-	APIDiff bool // comparing the public API of two versions
+	Peers bool // peer dependencies
+	// BuildDeps says dependencies can be build-only.
+	BuildDeps bool
+	// Deprecations says the lockfile records deprecated versions.
+	Deprecations bool
+	Code         bool // imports in the source code
+	Plan         bool // simulating and applying changes
+	Explain      bool // changelog and AI summary of an upgrade
+	APIDiff      bool // comparing the public API of two versions
 	// Operations are the changes a plan can make.
 	Operations []planner.OpKind
 }

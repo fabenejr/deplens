@@ -117,8 +117,18 @@ func newMCPServer(root string, eco ecosystem.Ecosystem) *mcp.Server {
 				return packageTool(eco, append([]string{"refs"}, run...), in)
 			})
 	}
-	mcp.AddTool(s, &mcp.Tool{Name: "check_problems", Annotations: readOnly,
-		Description: "Dependency problems of this repository, one kind at a time."},
+	problems := "Dependency problems of this repository, one kind at a time."
+	var missing []string
+	if !caps.Peers {
+		missing = append(missing, "peers")
+	}
+	if !caps.Code {
+		missing = append(missing, "undeclared")
+	}
+	if len(missing) > 0 {
+		problems += " Not available for " + info.Name + " projects: " + strings.Join(missing, ", ") + "."
+	}
+	mcp.AddTool(s, &mcp.Tool{Name: "check_problems", Annotations: readOnly, Description: problems},
 		func(_ context.Context, _ *mcp.CallToolRequest, in problemsInput) (*mcp.CallToolResult, any, error) {
 			switch in.Kind {
 			case "drift", "dupes", "peers", "undeclared":

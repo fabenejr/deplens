@@ -20,7 +20,7 @@ export interface NodeRef {
 export interface EdgeRef {
   from: string;
   to: string;
-  kind: 'prod' | 'dev' | 'optional' | 'peer';
+  kind: 'prod' | 'dev' | 'optional' | 'peer' | 'build';
   alias?: string;
   specifier?: string;
 }
@@ -70,6 +70,14 @@ export interface EcosystemInfo {
  */
 export interface Capabilities {
   peers: boolean;
+  /**
+   * BuildDeps says dependencies can be build-only.
+   */
+  buildDeps: boolean;
+  /**
+   * Deprecations says the lockfile records deprecated versions.
+   */
+  deprecations: boolean;
   code: boolean;
   plan: boolean;
   explain: boolean;
@@ -102,7 +110,7 @@ export interface DriftUsage {
   workspace: string;
   version: string;
   specifier?: string;
-  kind: 'prod' | 'dev' | 'optional' | 'peer';
+  kind: 'prod' | 'dev' | 'optional' | 'peer' | 'build';
 }
 /**
  * DriftItem is returned in a list by GET /api/drift.
@@ -341,7 +349,7 @@ export interface VersionChange {
 export interface DirectChange {
   workspace: string;
   package: string;
-  kind: 'prod' | 'dev' | 'optional' | 'peer';
+  kind: 'prod' | 'dev' | 'optional' | 'peer' | 'build';
   beforeSpec?: string;
   beforeVersion?: string;
   afterSpec?: string;

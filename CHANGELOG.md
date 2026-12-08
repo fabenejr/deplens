@@ -7,8 +7,9 @@ All notable changes to deplens are listed here. The format follows [Keep a Chang
 ### Added
 
 - Prebuilt binaries with the web UI for Linux (x64 and arm64), macOS (Apple silicon and Intel) and Windows (x64), with checksums and build provenance.
+- Rust projects: `Cargo.lock` and `Cargo.toml`, with workspaces and renamed dependencies, in `why`, `drift`, `dupes`, the web UI and the MCP server. Cargo is not run ([ADR-0024](docs/adr/0024-reading-cargo-projects.md)).
 - AI settings in the web UI: choose a provider and model, save a key, sign in through the browser, test and sign out, without restarting.
-- `-ecosystem` flag; the ecosystem is detected from the lockfile when it is not given. Only Node.js (`node`) exists so far.
+- `-ecosystem` flag; the ecosystem is detected from the lockfile when it is not given. They are `node` and `rust`.
 
 ### Changed
 

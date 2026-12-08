@@ -8,8 +8,8 @@ import type { Kind } from './kinds'
 
 // The scene sits on the indigo field in both themes, so it has its own colors.
 const FIELD = 0x151d3d
-const COLORS: Record<Kind, number> = { prod: 0x8aa0ff, dev: 0xe0ae4a, peer: 0xee7fbb, optional: 0x55c9ae }
-const DASHES: Partial<Record<Kind, [number, number]>> = { dev: [0.32, 0.2], optional: [0.08, 0.18] }
+const COLORS: Record<Kind, number> = { prod: 0x8aa0ff, dev: 0xe0ae4a, peer: 0xee7fbb, optional: 0x55c9ae, build: 0xa9b4c2 }
+const DASHES: Partial<Record<Kind, [number, number]>> = { dev: [0.32, 0.2], optional: [0.08, 0.18], build: [0.5, 0.14] }
 const PARTICLES_PER_EDGE = 3
 
 /**

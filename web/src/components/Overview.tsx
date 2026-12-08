@@ -21,8 +21,8 @@ export function Overview({ overview }: { overview: OverviewData }) {
     { id: 'deprecated', count: c.deprecated, label: 'Deprecated' },
     { id: 'duplicates', count: c.duplicates, label: 'Installed twice or more' },
   ].filter((f) => f.count > 0)
-  const { peers, code } = overview.capabilities
-  const clean = [peers && 'broken peers', code && 'undeclared imports', 'version drift', 'deprecations'].filter(Boolean).join(', ')
+  const { peers, code, deprecations } = overview.capabilities
+  const clean = [peers && 'broken peers', code && 'undeclared imports', 'version drift', deprecations && 'deprecations'].filter(Boolean).join(', ')
 
   return (
     <div className="overview">
@@ -89,7 +89,7 @@ function DriftSection() {
           <tbody>
             {res.data.map((d) =>
               d.usages.map((u, i) => (
-                <tr key={d.name + u.workspace} className={i === 0 ? 'group-start' : ''}>
+                <tr key={d.name + u.workspace + u.kind + u.version} className={i === 0 ? 'group-start' : ''}>
                   {i === 0 && (
                     <th scope="row" rowSpan={d.usages.length}>
                       <Link to={{ view: 'package', name: d.name }} className="pkg">

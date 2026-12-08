@@ -11,6 +11,7 @@ const STROKES: Record<Kind, { color: string; dash?: string }> = {
   dev: { color: 'var(--k-dev)', dash: '7 4' },
   peer: { color: 'var(--k-peer)' },
   optional: { color: 'var(--k-optional)', dash: '2 4' },
+  build: { color: 'var(--k-build)', dash: '10 3 2 3' },
 }
 
 function DepNodeView({ data }: NodeProps<DepNode>) {

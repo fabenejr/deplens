@@ -23,6 +23,7 @@ const (
 	DepDev      DepKind = "dev"      // devDependencies (workspaces only)
 	DepOptional DepKind = "optional" // optionalDependencies
 	DepPeer     DepKind = "peer"     // a resolved peerDependency
+	DepBuild    DepKind = "build"    // needed to build, not at runtime (Cargo)
 )
 
 // Node is a workspace or one installed instance of a package.
@@ -71,7 +72,7 @@ type Edge struct {
 	// Alias is the name the dependent uses when it differs from the target's
 	// real name (npm aliases: "string-width-cjs": "npm:string-width@4").
 	Alias string `json:"alias,omitempty"`
-	// Specifier is the requested range as written in package.json. Only known
+	// Specifier is the requested range as written in the manifest. Only known
 	// for workspace edges.
 	Specifier string `json:"specifier,omitempty"`
 }
