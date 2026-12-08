@@ -1,26 +1,15 @@
-import { useState } from 'react'
 import { useApi } from '../api/client'
 import type { EdgeRef, NodeRef, PackageDetail } from '../api/types'
-import { ChainGraph } from './ChainGraph'
 import { ChangePanel } from './Change'
 import { CodeUsage } from './CodeUsage'
-import { KINDS, KindFilter, KindMark, type Kind } from './kinds'
+import { GraphPanel } from './GraphPanel'
+import { KindMark, type Kind } from './kinds'
 import { Link } from './Link'
 import { ErrorNote, Loading } from './Status'
-
-const ALL_KINDS = new Set<Kind>(KINDS.map((k) => k.kind))
 
 /** Focus mode: why a package is here, what it pulls in, and what it expects. */
 export function Focus({ name, version }: { name: string; version?: string }) {
   const res = useApi<PackageDetail>('package', { name, version })
-  const [enabled, setEnabled] = useState<Set<Kind>>(ALL_KINDS)
-  const toggle = (k: Kind) =>
-    setEnabled((prev) => {
-      const next = new Set(prev)
-      if (next.has(k)) next.delete(k)
-      else next.add(k)
-      return next
-    })
 
   if (res.status === 'loading') return <Loading />
   if (res.status === 'error') return <ErrorNote error={res.error} />
@@ -55,14 +44,7 @@ export function Focus({ name, version }: { name: string; version?: string }) {
 
       <ChangePanel detail={d} />
 
-      <section className="chains" aria-labelledby="chains-title">
-        <div className="chains-bar">
-          <h2 id="chains-title">Why it is installed</h2>
-          <KindFilter enabled={enabled} onToggle={toggle} />
-        </div>
-        <ChainGraph detail={d} enabled={enabled} />
-        {d.truncated && <p className="muted">Showing the 50 shortest chains.</p>}
-      </section>
+      <GraphPanel detail={d} />
 
       {d.usage && <CodeUsage usage={d.usage} detail={d} />}
 

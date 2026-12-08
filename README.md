@@ -7,24 +7,31 @@
 
 You declared a few dozen packages. `node_modules` has a thousand. deplens reads your lockfile and your source code and shows the difference, on your machine, in the browser or in the terminal.
 
-![The deplens overview: "You chose 10 packages. 125 more came with them", a square for every installed package, and the list of problems](docs/images/overview.png)
+<p align="center">
+  <a href="#the-chain-graph-in-2d-3d-and-full-screen"><img src="docs/images/graph-3d.gif" width="960" alt="The 3D chain graph turning, then lighting up the paths that go through next on the way to react"></a>
+</p>
 
-> **Early stage.** No release is published yet, so you [build it from source](#quick-start). See the [roadmap](docs/roadmap.md).
+<p align="center"><strong>Why is react installed?</strong> Turn the graph, point at a name and follow its path.</p>
 
-## What it answers
+> **Version 0.0.1, early stage.** No release is published yet, so you [build it from source](#install). See the [changelog](CHANGELOG.md) and the [roadmap](docs/roadmap.md).
+
+**Contents:** [Features](#features) · [Install](#install) · [How to use it](#how-to-use-it) · [The web UI](#the-web-ui) · [Command line](#command-line) · [AI (optional)](#ai-optional) · [How it works](#how-it-works) · [Privacy](#what-leaves-your-machine)
+
+## Features
 
 | Your question | In the UI | In the terminal |
 |---|---|---|
 | How much of this did I choose? | the install map, filtered per workspace | |
-| Why is this package here? | the chain graph on the package page | `deplens why react` |
+| Why is this package here? | the chain graph, in 2D or 3D | `deplens why react` |
 | Where does my code use it? | files, lines and symbols | `deplens refs zod` |
 | What is wrong right now? | "Needs attention" | `drift`, `dupes`, `peers`, `undeclared` |
-| What happens if I update, remove or replace it? | "Change it", then a preview | `deplens plan update next` |
+| What happens if I update, remove or replace it? | "Change it", then a preview | `deplens plan update zod` |
 | What changed between two versions? | "What changes in …" | `deplens explain zod` |
+| Can my AI assistant ask these? | | `deplens mcp` |
 
 Works with **pnpm** (`pnpm-lock.yaml` 9.x) and **npm** (`package-lock.json` v2 or v3), with or without workspaces, on Windows, macOS and Linux.
 
-## Quick start
+## Install
 
 You need Go, a C compiler and, for the web UI, Node 22 or newer. [CONTRIBUTING](CONTRIBUTING.md) explains how to get them.
 
@@ -32,7 +39,6 @@ You need Go, a C compiler and, for the web UI, Node 22 or newer. [CONTRIBUTING](
 git clone https://github.com/fabenejr/deplens.git
 cd deplens
 make ui
-./bin/deplens ui -dir path/to/your/project
 ```
 
 Without `make` (the usual case on Windows), run the same steps in PowerShell:
@@ -42,48 +48,145 @@ npx -y pnpm@10.34.9 -C web install --frozen-lockfile
 npx -y pnpm@10.34.9 -C web build
 $env:CGO_ENABLED = "1"
 go build -tags embedui -o bin/ ./cmd/deplens
-.\bin\deplens.exe ui -dir path\to\your\project
 ```
 
-The browser opens on a local address with a one-time token. Point `-dir` at the folder that has the lockfile.
+The result is one program, `bin/deplens` (`bin\deplens.exe` on Windows). Add `bin` to your `PATH`, or call it by its full path where this page says `deplens`.
 
 If you only want the terminal commands, `go build -o bin/ ./cmd/deplens` is enough and needs no Node.
 
+## How to use it
+
+1. **Open your project.** Point `-dir` at the folder that has the lockfile. Without `-dir`, deplens uses the current folder.
+
+   ```sh
+   deplens ui -dir path/to/your/project
+   ```
+
+   ```text
+   scanned 5 source file(s) with imports in 0s
+   deplens is serving path/to/your/project (pnpm, 139 nodes)
+   open: http://127.0.0.1:PORT/#token=…
+   press Ctrl+C to stop
+   ```
+
+2. **Read the overview.** The map shows how much you declared and how much came along. "Needs attention" lists what is broken or inconsistent.
+3. **Open a package.** Click a square or a finding, or press `/` and type a name. You see why it is installed and which lines of your code import it.
+4. **Preview a change.** Choose update, remove, replace or align. Nothing is written until you apply it.
+5. **Apply it, then install.** deplens commits the change on a new git branch. Running `install` is up to you.
+
+`deplens` with no command is the same as `deplens ui`. The `ui` command also takes `-port`, `-no-open` (don't open the browser), `-no-code` (skip reading your source files), `-provider` and `-model`.
+
 ## The web UI
 
-**The map.** One square for every installed package: the ones your workspaces declare come first, everything that came along follows. Pick a workspace to light up what it installs. Red marks what needs attention.
+### Overview
 
-**Needs attention.** Broken peer requirements, packages imported without being declared, versions that drift between workspaces, deprecations and duplicates.
+![The deplens overview: "You chose 10 packages. 125 more came with them", a square for every installed package, and the list of problems](docs/images/overview.png)
 
-**A package.** One sentence says whether you asked for it. The graph shows every chain that pulls it in, with each link typed as dependency, dev dependency, peer or optional, followed by the lines of your code that import it.
+One square for every installed package: the ones your workspaces declare come first, everything that came along follows. Pick a workspace to light up what it installs. Red marks what needs attention: broken peer requirements, packages imported without being declared, versions that drift between workspaces, deprecations and duplicates.
+
+### A package
+
+One sentence says whether you asked for it. The graph shows every chain that pulls it in, with each link typed as dependency, dev dependency, peer or optional.
 
 ![The package page for react: which workspaces declare it and the graph of every chain that pulls it in](docs/images/package.png)
 
-Press `/` to search from anywhere. The UI follows your system's light or dark theme.
+### The chain graph, in 2D, 3D and full screen
+
+- **Follow a path:** point at a name and everything that is not on its chains fades out.
+- **Filter:** switch dependency, dev dependency, peer and optional links on and off.
+- **Move around:** click a package to open it.
+- **3D:** drag to turn, scroll to zoom. Moving dots show the direction from your workspace to the package.
+- **Full screen:** for large graphs. Press `Esc` to leave.
+
+Workspaces are spheres, packages are cubes and the one you opened is the red diamond, as in the animation at the top of this page.
+
+Motion stops if your system asks for reduced motion. The UI follows your system's light or dark theme.
+
+### Previewing a change
+
+Your package manager resolves the change in a temporary copy. You see the file diffs, the versions that move, the problems fixed or introduced and the code that imports what changes.
+
+![The preview of updating zod: changed files, version changes and the code that imports zod](docs/images/plan.png)
 
 ## Command line
 
-All commands take `-dir <project>` (the current folder by default) and most take `-json`.
+Commands that read your project take `-dir <project>`, and the ones that print a report take `-json`.
 
-```sh
-deplens why react          # every chain that pulls react in
-deplens refs zod           # every file and line that imports zod, and which symbols
-deplens drift              # same package, different versions across workspaces
-deplens dupes              # packages installed more than once
-deplens peers              # peer dependencies missing or out of range
-deplens undeclared         # imports of packages the workspace never declared
-deplens scan .             # raw imports of every source file, no lockfile needed
-```
+| Command | What it does |
+|---|---|
+| `deplens ui` | open the web UI |
+| `deplens why <pkg>[@version]` | every chain that pulls a package in |
+| `deplens refs <pkg>` | every file and line that imports it, and which symbols |
+| `deplens drift` | same package, different versions across workspaces |
+| `deplens dupes` | packages installed more than once |
+| `deplens peers` | peer dependencies missing or out of range |
+| `deplens undeclared` | imports of packages the workspace never declared |
+| `deplens plan <operation>` | preview or apply a change |
+| `deplens explain <pkg> [from] <to>` | what changed between two versions |
+| `deplens auth` | choose an AI provider |
+| `deplens mcp` | serve these answers to AI assistants |
+| `deplens scan [dir]` | raw imports of every source file, no lockfile needed |
+| `deplens version` | print the version |
+
+### Examples
+
+These are real outputs from a small pnpm monorepo, shortened where marked with `…`.
+
+**Why is react here?**
 
 ```text
 $ deplens why react
 react@19.1.0
-direct dependents (7): @testing-library/react-hooks@8.0.1 [peer], next@15.3.0 [peer], ..., @fixture/web [prod], @fixture/ui [dev]
+direct dependents (7): @testing-library/react-hooks@8.0.1 [peer], next@15.3.0 [peer], …, @fixture/web [prod], @fixture/ui [dev]
 
 chains from workspaces:
 @fixture/web → react@19.1.0 [prod]
-@fixture/web → next@15.3.0 [prod] → react@19.1.0 [peer]
+@fixture/ui → react@19.1.0 [dev]
 @fixture/web → @testing-library/react-hooks@8.0.1 [dev] → react@19.1.0 [peer]
+@fixture/web → next@15.3.0 [prod] → react@19.1.0 [peer]
+…
+```
+
+**Where do I use zod?**
+
+```text
+$ deplens refs zod
+zod: 2 import(s) in 2 file(s)
+symbols: z (2)
+
+apps/api/src/server.js  (@fixture/api)
+     2  zod  z  [cjs]
+
+apps/web/src/page.tsx  (@fixture/web)
+     3  zod  z
+```
+
+**What is installed twice, and which peers are broken?**
+
+```text
+$ deplens dupes
+encodeurl                                1.0.4, 2.0.3
+ms                                       2.0.0, 2.1.3
+
+2 duplicated package(s); ×N = peer-dependency instances. Use 'deplens why <pkg>' for chains.
+
+$ deplens peers
+INVALID @testing-library/react-hooks@8.0.1: needs react ^16.9.0 || ^17.0.0, found 19.1.0
+  required by: @fixture/web
+INVALID @testing-library/react-hooks@8.0.1: needs react-dom ^16.9.0 || ^17.0.0, found 19.1.0 (optional peer)
+  required by: @fixture/web
+
+2 peer problem(s)
+```
+
+**What does my code import without declaring?**
+
+```text
+$ deplens undeclared
+@fixture/web   clsx       installed elsewhere, works only if hoisted, 1 file(s), first at apps/web/src/page.tsx:7
+@fixture/web   left-pad   not installed, 1 file(s), first at apps/web/src/page.tsx:9
+
+2 undeclared import(s): add them to the workspace's package.json
 ```
 
 ### In CI
@@ -94,7 +197,7 @@ chains from workspaces:
 - run: deplens drift -check && deplens peers -check && deplens undeclared -check
 ```
 
-## Change dependencies safely
+### Change dependencies safely
 
 deplens previews first and writes only when you say so.
 
@@ -107,13 +210,33 @@ deplens plan catalog zod              # move it to the pnpm catalog
 deplens plan remove lodash -apply     # commit it on a new branch
 ```
 
-1. **Preview.** Your own package manager resolves the change in a temporary copy, with install scripts off. You get the file diffs, the version changes, the problems fixed and introduced, and the code that imports what moves.
-2. **Apply.** It needs a clean git tree, creates a new branch and commits the manifests and the lockfile with your hooks. Your current branch is not touched.
-3. **Install.** That step is yours: deplens never runs `install`, because installing runs package scripts.
+Add `-workspace <names>` to limit a change to some workspaces.
 
-The details are in [ADR-0016](docs/adr/0016-planning-and-applying-changes.md).
+```text
+$ deplens plan update zod
+Resolving with pnpm in a temporary copy...
 
-## Understand an upgrade
+Update zod to ^4.6.7
+
+Files
+  apps/api/package.json  +1 -1
+  apps/web/package.json  +1 -1
+  pnpm-lock.yaml  +7 -7  (generated by pnpm)
+…
+Installed versions
+  zod                              3.24.1 -> 4.6.7
+
+Code that imports what changes
+  zod in @fixture/api: 1 file(s)
+    uses z
+    apps/api/src/server.js:2
+…
+Nothing was written. Run again with -apply to commit this on a new branch.
+```
+
+Preview runs your package manager with install scripts off, so it must be installed and working. Apply needs a clean git tree, creates a new branch and commits the manifests and the lockfile with your hooks. Your current branch is not touched. deplens never runs `install`, because installing runs package scripts. Details in [ADR-0016](docs/adr/0016-planning-and-applying-changes.md).
+
+### Understand an upgrade
 
 ```sh
 deplens explain zod -no-ai            # installed version to latest: API changes and release notes
@@ -121,11 +244,11 @@ deplens explain zod 3.22.4 3.23.8     # between two versions
 deplens explain zod 4.0.0 -dry-run    # print what an AI model would receive, send nothing
 ```
 
-deplens compares the TypeScript declarations of both versions, filtered to the symbols **your code imports**, and collects the changelog entries in between. That part needs no AI.
+deplens compares the TypeScript declarations of both versions, filtered to the symbols **your code imports**, and collects the changelog entries in between. That part needs no AI. `GITHUB_TOKEN` is optional and raises GitHub's rate limit.
 
-With an AI provider configured, it can also summarize that evidence. You see the exact text before it is sent, it contains no file paths or source code, and every claim either cites an evidence id (`D1`, `E2`) or is marked as a guess ([ADR-0017](docs/adr/0017-explaining-changes.md)). `GITHUB_TOKEN` is optional and raises GitHub's rate limit.
+## AI (optional)
 
-## AI providers (optional)
+Everything above works without AI. With a provider configured, deplens can also summarize the evidence of an upgrade. You see the exact text before it is sent, it contains no file paths or source code, and every claim either cites an evidence id (`D1`, `E2`) or is marked as a guess ([ADR-0017](docs/adr/0017-explaining-changes.md)).
 
 ```sh
 deplens auth login               # pick a provider from a list
@@ -146,7 +269,7 @@ deplens auth logout openrouter   # forget a provider and delete its saved key
 
 Keys are kept in your system's keychain. `GEMINI_API_KEY`, `ANTHROPIC_API_KEY`, `OPENAI_API_KEY` and `OPENROUTER_API_KEY` also work and win over saved keys. `-provider` and `-model` on `ui` and `explain` override the saved choice. Nothing about the provider is read from the project being analyzed ([ADR-0018](docs/adr/0018-ai-providers-and-credentials.md)).
 
-## Use it from your AI assistant (MCP)
+### Use it from your AI assistant (MCP)
 
 `deplens mcp` lets Claude Code, Claude Desktop, Codex, Gemini CLI, Cursor, VS Code and other MCP clients ask about your dependencies with their own sign-in, so deplens needs no key.
 
@@ -163,6 +286,31 @@ For apps configured with JSON:
 ```
 
 Then ask, for example, "what would upgrading zod to 4 break here?". The tools (`why`, `find_references`, `check_problems`, `explain_upgrade`) only read ([ADR-0019](docs/adr/0019-mcp-server-and-chatgpt-sign-in.md)).
+
+## How it works
+
+```mermaid
+flowchart LR
+    lock["Lockfile<br/>pnpm or npm"] --> graphm["Dependency graph<br/>typed links"]
+    src["Your source files"] --> scan["Scanner<br/>imports and symbols"]
+    graphm --> core["Queries<br/>why, drift, dupes, peers, refs"]
+    scan --> core
+    core --> cli["Terminal"]
+    core --> ui["Local web UI"]
+    core --> mcp["MCP server"]
+    core --> plan["Planner<br/>your package manager, temporary copy"]
+    plan --> branch["New git branch"]
+    core --> explain["Explain<br/>type and changelog diffs"]
+    explain -. "only if you ask" .-> ai["AI provider"]
+```
+
+1. **Read the lockfile.** One adapter per format turns it into the same graph: workspaces, packages and links marked as dependency, dev, peer or optional. Nothing is installed or resolved again.
+2. **Read your code.** A [tree-sitter](https://tree-sitter.github.io/) scanner finds `import`, `require` and dynamic imports with the symbols they use, and matches them to the graph.
+3. **Answer.** The terminal, the web UI and the MCP server ask the same queries, so they agree.
+4. **Simulate changes.** Instead of guessing how versions resolve, deplens edits a temporary copy and lets your package manager do it ([ADR-0010](docs/adr/0010-simulate-with-package-manager.md)).
+5. **Explain upgrades.** It downloads both versions from the registry, compares their type declarations and gathers release notes. AI only reads that evidence ([ADR-0006](docs/adr/0006-deterministic-impact-set-optional-ai.md)).
+
+It is a single Go program with the React interface embedded in it. The code layout is in the [design document](docs/design.md).
 
 ## What leaves your machine
 
@@ -185,6 +333,7 @@ The UI listens on `127.0.0.1` only and every request needs the token from the pr
 
 ## Documentation
 
+- [Changelog](CHANGELOG.md)
 - [Design](docs/design.md)
 - [Architecture decisions](docs/adr/README.md)
 - [Roadmap](docs/roadmap.md)

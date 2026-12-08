@@ -1,0 +1,17 @@
+# Changelog
+
+All notable changes to deplens are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
+
+## 0.0.1
+
+First version. Not published as a release yet: build it from source.
+
+### Added
+
+- pnpm (`pnpm-lock.yaml` 9.x) and npm (`package-lock.json` v2 and v3) lockfiles, with workspaces.
+- Terminal commands: `why`, `refs`, `drift`, `dupes`, `peers`, `undeclared` (with `-check` for CI) and `scan`.
+- Web UI: install map, list of findings, package page with the chain graph in 2D or 3D and full screen, with path highlighting.
+- `plan`: preview an update, removal, replacement, alignment or catalog move, and apply it on a new git branch.
+- `explain`: changes in type declarations and changelogs between two versions, with an optional AI summary that cites its evidence.
+- `auth`: Gemini, Anthropic, OpenAI, ChatGPT sign-in, OpenRouter, Ollama and OpenAI-compatible servers.
+- `mcp`: read-only tools for AI assistants.

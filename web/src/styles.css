@@ -633,6 +633,108 @@ tr.group-start > * {
   margin-bottom: 10px;
 }
 
+.chains-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+}
+.tool {
+  padding: 4px 14px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.tool:hover {
+  border-color: var(--muted);
+}
+.chains-full {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  padding: 16px var(--gutter);
+  background: var(--ground);
+  overflow: auto;
+}
+.chains-full .graph {
+  flex: 1;
+  height: auto !important;
+  min-height: 240px;
+}
+.graph-3d {
+  background: #151d3d;
+}
+.scene {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+.scene canvas {
+  display: block;
+}
+.labels-3d {
+  position: absolute;
+  top: 0;
+  left: 0;
+  cursor: grab;
+  touch-action: none;
+}
+.label-3d {
+  padding: 2px 7px;
+  border: 0;
+  border-radius: 4px;
+  background: rgb(13 17 36 / 0.78);
+  color: #d5dbf5;
+  font: 400 12px / 1.5 var(--mono);
+  white-space: nowrap;
+  pointer-events: auto;
+}
+button.label-3d:hover,
+button.label-3d:focus-visible {
+  background: #f3f5ff;
+  color: #151d3d;
+}
+.label-3d-workspace {
+  font-family: var(--sans);
+  font-weight: 600;
+  color: #f3f5ff;
+}
+.label-3d-target {
+  background: #ff6f59;
+  color: #151d3d;
+  font-weight: 500;
+}
+.label-3d.dimmed {
+  opacity: 0.2;
+}
+.scene-hint,
+.graph-message {
+  position: absolute;
+  margin: 0;
+  font-size: var(--t-sm);
+  color: var(--field-muted);
+  pointer-events: none;
+}
+.scene-hint {
+  left: 12px;
+  text-align: right;
+  right: 12px;
+  bottom: 6px;
+}
+.graph-message {
+  inset: 45% 16px auto;
+  text-align: center;
+}
+.react-flow__node,
+.react-flow__edge path {
+  transition: opacity 0.16s;
+}
+.react-flow__node.dimmed {
+  opacity: 0.2;
+}
+
 .graph {
   position: relative;
   background: var(--surface);
