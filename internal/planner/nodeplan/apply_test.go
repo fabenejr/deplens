@@ -1,4 +1,4 @@
-package planner
+package nodeplan
 
 import (
 	"context"
@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/fabenejr/deplens/internal/lockfile/pnpm"
+	"github.com/fabenejr/deplens/internal/planner"
 )
 
 // gitFixture copies the pnpm fixture into a new git repository.
@@ -52,21 +53,23 @@ func gitFixture(t *testing.T) string {
 
 func mustGit(t *testing.T, dir string, args ...string) string {
 	t.Helper()
-	out, err := gitIn(dir).run(context.Background(), args...)
+	cmd := exec.Command("git", args...)
+	cmd.Dir = dir
+	out, err := cmd.Output()
 	if err != nil {
-		t.Fatal(err)
+		t.Fatalf("git %v: %v", args, err)
 	}
-	return out
+	return strings.TrimSpace(string(out))
 }
 
-func planIn(t *testing.T, dir string) *Plan {
+func planIn(t *testing.T, dir string) *planner.Plan {
 	t.Helper()
 	g, err := pnpm.Adapter{}.Load(dir)
 	if err != nil {
 		t.Fatal(err)
 	}
 	r := fakeRunner{replace: []string{webZod, apiZod, oldZodPkg, "", oldZodSnp, ""}}
-	p, err := Build(context.Background(), dir, g, Op{Kind: OpAlign, Package: "zod"}, Options{Runner: r})
+	p, err := planner.Build(context.Background(), dir, g, planner.Op{Kind: planner.OpAlign, Package: "zod"}, planner.Options{Backend: Backend{}, Runner: r})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -97,7 +100,7 @@ func TestApply(t *testing.T) {
 	if !strings.HasPrefix(msg, "Align zod on 3.24.1 across workspaces") || !strings.Contains(msg, "zod: 3.23.8, 3.24.1 -> 3.24.1") {
 		t.Errorf("message:\n%s", msg)
 	}
-	if _, err := p.Apply(context.Background()); !errors.Is(err, ErrApplied) {
+	if _, err := p.Apply(context.Background()); !errors.Is(err, planner.ErrApplied) {
 		t.Errorf("second apply: %v", err)
 	}
 }
@@ -108,7 +111,7 @@ func TestApplyRefusesDirtyTree(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "package.json"), []byte("{}\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := p.Apply(context.Background()); !errors.Is(err, ErrDirty) {
+	if _, err := p.Apply(context.Background()); !errors.Is(err, planner.ErrDirty) {
 		t.Errorf("err = %v", err)
 	}
 }
@@ -122,7 +125,7 @@ func TestApplyRefusesStalePlan(t *testing.T) {
 		t.Fatal(err)
 	}
 	mustGit(t, dir, "commit", "-q", "-am", "bump next")
-	if _, err := p.Apply(context.Background()); !errors.Is(err, ErrStale) {
+	if _, err := p.Apply(context.Background()); !errors.Is(err, planner.ErrStale) {
 		t.Errorf("err = %v", err)
 	}
 	if got := mustGit(t, dir, "branch", "--show-current"); got != "main" {
@@ -149,11 +152,5 @@ func TestApplyRollsBackWhenCommitFails(t *testing.T) {
 	}
 	if got := mustGit(t, dir, "branch", "--list", "deplens/*"); got != "" {
 		t.Errorf("branch not deleted: %s", got)
-	}
-}
-
-func TestSlug(t *testing.T) {
-	if got := slug(Op{Kind: OpReplace, Package: "@types/React", With: "valibot"}); got != "replace-types-react-valibot" {
-		t.Errorf("slug = %s", got)
 	}
 }

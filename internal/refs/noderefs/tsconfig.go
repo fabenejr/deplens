@@ -1,4 +1,4 @@
-package refs
+package noderefs
 
 import (
 	"encoding/json"

@@ -201,14 +201,3 @@ func TestFromNpmrc(t *testing.T) {
 		t.Error("default registry")
 	}
 }
-
-func TestIsChangelog(t *testing.T) {
-	for name, want := range map[string]bool{
-		"CHANGELOG.md": true, "changelog": true, "History.md": true, "CHANGES.txt": true, "RELEASES.md": true,
-		"README.md": false, "changelog.js": false,
-	} {
-		if IsChangelog(name) != want {
-			t.Errorf("IsChangelog(%q) = %v", name, !want)
-		}
-	}
-}

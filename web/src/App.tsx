@@ -7,6 +7,7 @@ import { Overview } from './components/Overview'
 import { PlanView } from './components/PlanView'
 import { Search } from './components/Search'
 import { ErrorNote, Loading } from './components/Status'
+import { EcosystemContext } from './ecosystem'
 import { useRoute } from './route'
 
 export function App() {
@@ -27,9 +28,11 @@ export function App() {
           </p>
         )}
         <Search />
-        <Link to={{ view: 'ai' }} className="bar-link">
-          AI settings
-        </Link>
+        {overview.status === 'ready' && overview.data.capabilities.explain && (
+          <Link to={{ view: 'ai' }} className="bar-link">
+            AI settings
+          </Link>
+        )}
       </header>
 
       <main>
@@ -38,20 +41,24 @@ export function App() {
             {overview.status === 'loading' && <Loading />}
             {overview.status === 'error' && <ErrorNote error={overview.error} />}
           </div>
-        ) : route.view === 'ai' ? (
-          <div className="page">
-            <AISettings />
-          </div>
-        ) : route.view === 'package' ? (
-          <div className="page">
-            <Focus key={route.name + (route.version ?? '')} name={route.name} version={route.version} />
-          </div>
-        ) : route.view === 'plan' ? (
-          <div className="page">
-            <PlanView key={route.id} id={route.id} />
-          </div>
         ) : (
-          <Overview overview={overview.data} />
+          <EcosystemContext value={overview.data}>
+            {route.view === 'ai' ? (
+              <div className="page">
+                <AISettings />
+              </div>
+            ) : route.view === 'package' ? (
+              <div className="page">
+                <Focus key={route.name + (route.version ?? '')} name={route.name} version={route.version} />
+              </div>
+            ) : route.view === 'plan' ? (
+              <div className="page">
+                <PlanView key={route.id} id={route.id} />
+              </div>
+            ) : (
+              <Overview overview={overview.data} />
+            )}
+          </EcosystemContext>
         )}
       </main>
     </>

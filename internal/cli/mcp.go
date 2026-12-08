@@ -15,10 +15,10 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/fabenejr/deplens/internal/registry"
+	"github.com/fabenejr/deplens/internal/ecosystem"
 )
 
-const mcpUsage = `usage: deplens mcp [-dir path]
+const mcpUsage = `usage: deplens mcp [-dir path] [-ecosystem id]
 
 Serves deplens as an MCP server on standard input and output, so an assistant
 such as Claude Code, Claude Desktop, Codex, Gemini CLI, Cursor or VS Code can
@@ -35,6 +35,7 @@ Other apps take the same command in their MCP settings:
 
 flags:
   -dir string   repository root containing the lockfile (default ".")
+  -ecosystem id read this ecosystem instead of the detected one
 `
 
 // maxToolText bounds one tool answer, so it fits in a model's context.
@@ -52,6 +53,7 @@ func runMCP(args []string, stderr io.Writer) int {
 	fs.SetOutput(stderr)
 	fs.Usage = func() { fmt.Fprint(stderr, mcpUsage) }
 	dir := fs.String("dir", ".", "repository root")
+	ecoID := ecosystemFlag(fs)
 	if code, ok := parseFlags(fs, args); !ok {
 		return code
 	}
@@ -63,11 +65,15 @@ func runMCP(args []string, stderr io.Writer) int {
 	if err != nil {
 		root = *dir
 	}
+	eco, ok := selectEcosystem(root, *ecoID, stderr)
+	if !ok {
+		return exitUsage
+	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
 	// Standard output carries the protocol; everything else goes to stderr.
 	fmt.Fprintf(stderr, "deplens: MCP server for %s on standard input/output\n", root)
-	if err := newMCPServer(root).Run(ctx, &mcp.StdioTransport{}); err != nil && !errors.Is(err, context.Canceled) {
+	if err := newMCPServer(root, eco).Run(ctx, &mcp.StdioTransport{}); err != nil && !errors.Is(err, context.Canceled) {
 		fmt.Fprintf(stderr, "deplens: %v\n", err)
 		return exitProblems
 	}
@@ -75,7 +81,7 @@ func runMCP(args []string, stderr io.Writer) int {
 }
 
 type packageInput struct {
-	Package string `json:"package" jsonschema:"npm package name"`
+	Package string `json:"package" jsonschema:"package name"`
 	Version string `json:"version,omitempty" jsonschema:"exact installed version; all versions when empty"`
 }
 
@@ -84,41 +90,53 @@ type problemsInput struct {
 }
 
 type upgradeInput struct {
-	Package string `json:"package" jsonschema:"npm package name"`
+	Package string `json:"package" jsonschema:"package name"`
 	To      string `json:"to,omitempty" jsonschema:"target version (default latest)"`
 	From    string `json:"from,omitempty" jsonschema:"exact current version (default: the installed one)"`
 }
 
-// newMCPServer exposes the read-only commands as tools. The repository is
-// fixed here: a tool call cannot point deplens at another folder.
-func newMCPServer(root string) *mcp.Server {
+// newMCPServer exposes the read-only commands as tools; features the
+// ecosystem lacks have no tool. The repository is fixed here: a tool call
+// cannot point deplens at another folder.
+func newMCPServer(root string, eco ecosystem.Ecosystem) *mcp.Server {
 	s := mcp.NewServer(&mcp.Implementation{Name: "deplens", Version: Version}, nil)
 	readOnly := &mcp.ToolAnnotations{ReadOnlyHint: true}
+	info, caps := eco.Info(), eco.Capabilities("")
+	// run points a command at this repository and ecosystem.
+	run := []string{"-dir", root, "-ecosystem", info.ID}
 
 	mcp.AddTool(s, &mcp.Tool{Name: "why", Annotations: readOnly,
-		Description: "Why is an npm package installed in this repository: every dependency chain from the workspaces to it."},
+		Description: "Why is an " + info.Package + " installed in this repository: every dependency chain from the workspaces to it."},
 		func(_ context.Context, _ *mcp.CallToolRequest, in packageInput) (*mcp.CallToolResult, any, error) {
-			return packageTool(root, "why", in)
+			return packageTool(eco, append([]string{"why"}, run...), in)
 		})
-	mcp.AddTool(s, &mcp.Tool{Name: "find_references", Annotations: readOnly,
-		Description: "Every file and line of this repository that imports an npm package, and which symbols."},
-		func(_ context.Context, _ *mcp.CallToolRequest, in packageInput) (*mcp.CallToolResult, any, error) {
-			return packageTool(root, "refs", in)
-		})
+	if caps.Code {
+		mcp.AddTool(s, &mcp.Tool{Name: "find_references", Annotations: readOnly,
+			Description: "Every file and line of this repository that imports an " + info.Package + ", and which symbols."},
+			func(_ context.Context, _ *mcp.CallToolRequest, in packageInput) (*mcp.CallToolResult, any, error) {
+				return packageTool(eco, append([]string{"refs"}, run...), in)
+			})
+	}
 	mcp.AddTool(s, &mcp.Tool{Name: "check_problems", Annotations: readOnly,
 		Description: "Dependency problems of this repository, one kind at a time."},
 		func(_ context.Context, _ *mcp.CallToolRequest, in problemsInput) (*mcp.CallToolResult, any, error) {
 			switch in.Kind {
 			case "drift", "dupes", "peers", "undeclared":
-				return command(in.Kind, "-dir", root, "-json")
+				return command(append(append([]string{in.Kind}, run...), "-json")...)
 			}
 			return nil, nil, fmt.Errorf("kind must be drift, dupes, peers or undeclared, not %q", in.Kind)
 		})
-	mcp.AddTool(s, &mcp.Tool{Name: "explain_upgrade", Annotations: readOnly,
-		Description: "Evidence of what changes between two versions of an npm package: differences in its type declarations, filtered to what this repository imports, and changelog excerpts. Reads the npm registry and GitHub."},
-		func(_ context.Context, _ *mcp.CallToolRequest, in upgradeInput) (*mcp.CallToolResult, any, error) {
-			return upgradeTool(root, in)
-		})
+	if caps.Explain {
+		compared := ""
+		if caps.APIDiff {
+			compared = "differences in its type declarations, filtered to what this repository imports, and "
+		}
+		mcp.AddTool(s, &mcp.Tool{Name: "explain_upgrade", Annotations: readOnly,
+			Description: "Evidence of what changes between two versions of an " + info.Package + ": " + compared + "changelog excerpts. Reads the " + info.Registry + " and GitHub."},
+			func(_ context.Context, _ *mcp.CallToolRequest, in upgradeInput) (*mcp.CallToolResult, any, error) {
+				return upgradeTool(eco, run, in)
+			})
+	}
 	return s
 }
 
@@ -132,8 +150,8 @@ func argument(values ...string) error {
 	return nil
 }
 
-func packageTool(root, cmd string, in packageInput) (*mcp.CallToolResult, any, error) {
-	if !registry.ValidName(in.Package) {
+func packageTool(eco ecosystem.Ecosystem, args []string, in packageInput) (*mcp.CallToolResult, any, error) {
+	if !eco.ValidName(in.Package) {
 		return nil, nil, fmt.Errorf("%q is not a package name", in.Package)
 	}
 	if err := argument(in.Package, in.Version); err != nil {
@@ -143,11 +161,11 @@ func packageTool(root, cmd string, in packageInput) (*mcp.CallToolResult, any, e
 	if in.Version != "" {
 		pkg += "@" + in.Version
 	}
-	return command(cmd, "-dir", root, "-json", pkg)
+	return command(append(args, "-json", pkg)...)
 }
 
-func upgradeTool(root string, in upgradeInput) (*mcp.CallToolResult, any, error) {
-	if !registry.ValidName(in.Package) {
+func upgradeTool(eco ecosystem.Ecosystem, run []string, in upgradeInput) (*mcp.CallToolResult, any, error) {
+	if !eco.ValidName(in.Package) {
 		return nil, nil, fmt.Errorf("%q is not a package name", in.Package)
 	}
 	if err := argument(in.Package, in.From, in.To); err != nil {
@@ -157,7 +175,7 @@ func upgradeTool(root string, in upgradeInput) (*mcp.CallToolResult, any, error)
 	if to == "" {
 		to = "latest"
 	}
-	args := []string{"explain", "-dir", root, "-dry-run", "-json", in.Package}
+	args := append(append([]string{"explain"}, run...), "-dry-run", "-json", in.Package)
 	if in.From != "" {
 		args = append(args, in.From)
 	}

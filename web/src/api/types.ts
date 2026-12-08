@@ -50,6 +50,36 @@ export interface WorkspaceSummary extends NodeRef {
   direct: number /* int */;
 }
 /**
+ * EcosystemInfo names the ecosystem of the repository.
+ */
+export interface EcosystemInfo {
+  id: string;
+  name: string;
+  /**
+   * Manifest is the file dependencies are declared in.
+   */
+  manifest: string;
+  /**
+   * Installed is where the package manager puts them.
+   */
+  installed: string;
+}
+/**
+ * Capabilities say which features this run has, so the UI leaves out the
+ * others.
+ */
+export interface Capabilities {
+  peers: boolean;
+  code: boolean;
+  plan: boolean;
+  explain: boolean;
+  apiDiff: boolean;
+  /**
+   * Operations are the changes a plan can make.
+   */
+  operations: ('update' | 'remove' | 'replace' | 'align' | 'catalog')[];
+}
+/**
  * Overview is returned by GET /api/overview.
  */
 export interface Overview {
@@ -62,6 +92,8 @@ export interface Overview {
    * CodeScanned is false when deplens ran with -no-code.
    */
   codeScanned: boolean;
+  ecosystem: EcosystemInfo;
+  capabilities: Capabilities;
 }
 /**
  * DriftUsage is one workspace's direct use of a drifting package.
@@ -181,7 +213,10 @@ export interface CodeRef {
    */
   version: string;
   specifier: string;
-  kind: 'esm' | 'reexport' | 'cjs' | 'dynamic';
+  /**
+   * Kind is how the file imports it ("esm", "cjs"...), per ecosystem.
+   */
+  kind: string;
   symbols: string[];
   typeOnly?: boolean;
   /**

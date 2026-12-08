@@ -8,9 +8,10 @@ import (
 	"testing"
 	"testing/fstest"
 
+	"github.com/fabenejr/deplens/internal/ecosystem/node"
 	"github.com/fabenejr/deplens/internal/lockfile/pnpm"
-	"github.com/fabenejr/deplens/internal/refs"
-	"github.com/fabenejr/deplens/internal/scanner"
+	"github.com/fabenejr/deplens/internal/refs/noderefs"
+	"github.com/fabenejr/deplens/internal/scanner/javascript"
 )
 
 const fixture = "../lockfile/pnpm/testdata/workspace"
@@ -25,11 +26,11 @@ func newTestServer(t *testing.T) *Server {
 		"index.html":    {Data: []byte("<html>ui</html>")},
 		"assets/app.js": {Data: []byte("console.log(1)")},
 	}
-	files, err := scanner.ScanDir(fixture, scanner.Options{})
+	files, err := javascript.ScanDir(fixture, javascript.Options{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	s, err := New(g, refs.Build(g, fixture, files), "/repo", assets)
+	s, err := New(node.Ecosystem{}, g, noderefs.Build(g, fixture, files), "/repo", assets)
 	if err != nil {
 		t.Fatal(err)
 	}

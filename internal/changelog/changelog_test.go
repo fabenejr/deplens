@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/fabenejr/deplens/internal/registry"
+	"github.com/fabenejr/deplens/internal/model"
 
 	"github.com/Masterminds/semver/v3"
 )
@@ -179,7 +179,7 @@ func TestCollect(t *testing.T) {
 	ctx := context.Background()
 
 	// The tarball covers the target version: nothing else is read.
-	pkg := &registry.Package{Name: "x", Version: "3.0.0", Files: map[string]string{"CHANGELOG.md": "## 3.0.0\n- big\n## 2.9.0\n- mid\n## 2.3.0\n"}}
+	pkg := &model.Published{Name: "x", Version: "3.0.0", Files: map[string]string{"CHANGELOG.md": "## 3.0.0\n- big\n## 2.9.0\n- mid\n## 2.3.0\n"}}
 	res, err := f.Collect(ctx, pkg, "2.3.0", "3.0.0", repo)
 	if err != nil {
 		t.Fatal(err)
@@ -245,5 +245,16 @@ func TestMissingMajors(t *testing.T) {
 	}
 	if m := missingMajors(got, semver.MustParse("4.0.0"), semver.MustParse("4.1.0")); m != nil {
 		t.Fatalf("same major: %v", m)
+	}
+}
+
+func TestIsFile(t *testing.T) {
+	for name, want := range map[string]bool{
+		"CHANGELOG.md": true, "changelog": true, "History.md": true, "CHANGES.txt": true, "RELEASES.md": true,
+		"README.md": false, "changelog.js": false,
+	} {
+		if IsFile(name) != want {
+			t.Errorf("IsFile(%q) = %v", name, !want)
+		}
 	}
 }

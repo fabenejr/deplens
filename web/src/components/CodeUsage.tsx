@@ -1,7 +1,8 @@
 import { Fragment } from 'react'
 import type { CodeRef, PackageDetail, Usage } from '../api/types'
 
-const KIND_NOTE: Record<CodeRef['kind'], string | null> = {
+// How an import is written, per ecosystem; the usual forms need no note.
+const KIND_NOTE: Record<string, string | null> = {
   esm: null,
   reexport: 're-exported',
   cjs: 'require',

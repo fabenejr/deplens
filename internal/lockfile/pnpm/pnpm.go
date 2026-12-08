@@ -15,6 +15,7 @@ import (
 	"go.yaml.in/yaml/v3"
 
 	"github.com/fabenejr/deplens/internal/model"
+	"github.com/fabenejr/deplens/internal/npmsemver"
 )
 
 // FileName is the lockfile pnpm writes at the workspace root.
@@ -118,6 +119,7 @@ func Parse(r io.Reader) (*File, error) {
 // name of an importer path, or "" if unknown.
 func Build(lf *File, nameOf func(importer string) string) (*model.Graph, error) {
 	g := model.NewGraph("pnpm", lf.LockfileVersion)
+	g.Versions = npmsemver.Scheme{}
 	b := builder{lf: lf, g: g}
 
 	importers := sortedKeys(lf.Importers)

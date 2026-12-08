@@ -12,18 +12,6 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
-
-	"github.com/fabenejr/deplens/internal/model"
-)
-
-// Files a simulation needs besides the workspace manifests.
-const (
-	pnpmLockFile      = "pnpm-lock.yaml"
-	npmLockFile       = "package-lock.json"
-	pnpmWorkspaceFile = "pnpm-workspace.yaml"
-	npmrcFile         = ".npmrc"
-	pnpmfileFile      = ".pnpmfile.cjs"
-	patchesDir        = "patches"
 )
 
 const (
@@ -31,97 +19,84 @@ const (
 	maxTotalSize = 128 << 20
 )
 
-// snapshot is the set of repository files that decide what the package
+// Snapshot is the set of repository files that decide what the package
 // manager resolves: manifests, lockfile, workspace and registry config, and
 // patches. Paths are slash-separated and relative to the root.
-type snapshot struct {
-	root       string
-	manager    string // "pnpm" or "npm"
-	lockfile   string
-	workspaces []string // workspace paths, "." for the root
-	files      map[string][]byte
+type Snapshot struct {
+	Root     string // absolute
+	Manager  string
+	Lockfile string
+	// Workspaces are the workspace paths, "." for the root.
+	Workspaces []string
+	Files      map[string][]byte
+
+	// dirs were read whole, so a file added to one makes a plan stale.
+	dirs  []string
+	total int
 }
 
-// ErrUnsafePath is returned for workspace paths that leave the repository.
-var ErrUnsafePath = errors.New("path outside the repository")
-
-func takeSnapshot(root string, g *model.Graph) (*snapshot, error) {
+// NewSnapshot returns an empty snapshot of the repository at root.
+func NewSnapshot(root, manager, lockfile string) (*Snapshot, error) {
 	abs, err := filepath.Abs(root)
 	if err != nil {
 		return nil, err
 	}
-	s := &snapshot{root: abs, manager: g.Manager, files: map[string][]byte{}}
-	switch g.Manager {
-	case "pnpm":
-		s.lockfile = pnpmLockFile
-	case "npm":
-		s.lockfile = npmLockFile
-	default:
-		return nil, fmt.Errorf("planning changes is not supported for %q", g.Manager)
-	}
+	return &Snapshot{Root: abs, Manager: manager, Lockfile: lockfile, Files: map[string][]byte{}}, nil
+}
 
-	total := 0
-	read := func(rel string, required bool) error {
-		b, err := s.readFile(rel)
-		if errors.Is(err, fs.ErrNotExist) && !required {
-			return nil
-		}
-		if err != nil {
-			return err
-		}
-		total += len(b)
-		if total > maxTotalSize {
-			return fmt.Errorf("repository inputs exceed %d MiB", maxTotalSize>>20)
-		}
-		s.files[rel] = b
+// Read adds the file at rel. A missing file is an error only when required.
+func (s *Snapshot) Read(rel string, required bool) error {
+	b, err := s.readFile(rel)
+	if errors.Is(err, fs.ErrNotExist) && !required {
 		return nil
 	}
+	if err != nil {
+		return err
+	}
+	s.total += len(b)
+	if s.total > maxTotalSize {
+		return fmt.Errorf("repository inputs exceed %d MiB", maxTotalSize>>20)
+	}
+	s.Files[rel] = b
+	return nil
+}
 
-	for _, rel := range []string{"package.json", s.lockfile} {
-		if err := read(rel, true); err != nil {
-			return nil, err
+// ReadDir adds every file under dir.
+func (s *Snapshot) ReadDir(dir string) error {
+	files, err := s.listDir(dir)
+	if err != nil {
+		return err
+	}
+	s.dirs = append(s.dirs, dir)
+	for _, rel := range files {
+		if err := s.Read(rel, true); err != nil {
+			return err
 		}
 	}
-	for _, rel := range []string{pnpmWorkspaceFile, npmrcFile, pnpmfileFile} {
-		if err := read(rel, false); err != nil {
-			return nil, err
-		}
-	}
-	for _, ws := range g.Workspaces() {
-		p := ws.Path
+	return nil
+}
+
+// SetWorkspaces records the workspace paths, sorted and with the root first.
+// Paths that leave the repository are refused.
+func (s *Snapshot) SetWorkspaces(paths []string) error {
+	for _, p := range paths {
 		if p == "" {
 			p = "."
 		}
 		if !safeRel(p) {
-			return nil, fmt.Errorf("workspace %q: %w", p, ErrUnsafePath)
+			return fmt.Errorf("workspace %q: %w", p, ErrUnsafePath)
 		}
-		s.workspaces = append(s.workspaces, p)
-		if p == "." {
-			continue
-		}
-		if err := read(p+"/package.json", true); err != nil {
-			return nil, err
-		}
-		if err := read(p+"/"+npmrcFile, false); err != nil {
-			return nil, err
-		}
+		s.Workspaces = append(s.Workspaces, p)
 	}
-	sort.Strings(s.workspaces)
-	if len(s.workspaces) == 0 || s.workspaces[0] != "." {
-		s.workspaces = append([]string{"."}, s.workspaces...)
+	sort.Strings(s.Workspaces)
+	if len(s.Workspaces) == 0 || s.Workspaces[0] != "." {
+		s.Workspaces = append([]string{"."}, s.Workspaces...)
 	}
-
-	patches, err := s.listDir(patchesDir)
-	if err != nil {
-		return nil, err
-	}
-	for _, rel := range patches {
-		if err := read(rel, true); err != nil {
-			return nil, err
-		}
-	}
-	return s, nil
+	return nil
 }
+
+// ErrUnsafePath is returned for workspace paths that leave the repository.
+var ErrUnsafePath = errors.New("path outside the repository")
 
 // safeRel reports whether p is a clean relative slash path inside the root.
 func safeRel(p string) bool {
@@ -135,11 +110,11 @@ func safeRel(p string) bool {
 }
 
 // readFile reads a regular file (never a symlink) under the root.
-func (s *snapshot) readFile(rel string) ([]byte, error) {
+func (s *Snapshot) readFile(rel string) ([]byte, error) {
 	if !safeRel(rel) {
 		return nil, fmt.Errorf("%q: %w", rel, ErrUnsafePath)
 	}
-	full := filepath.Join(s.root, filepath.FromSlash(rel))
+	full := filepath.Join(s.Root, filepath.FromSlash(rel))
 	info, err := os.Lstat(full)
 	if err != nil {
 		return nil, err
@@ -160,9 +135,9 @@ func (s *snapshot) readFile(rel string) ([]byte, error) {
 
 // listDir lists the regular files under dir (relative), recursively, without
 // following symlinks. A missing directory is empty.
-func (s *snapshot) listDir(dir string) ([]string, error) {
+func (s *Snapshot) listDir(dir string) ([]string, error) {
 	var out []string
-	base := filepath.Join(s.root, dir)
+	base := filepath.Join(s.Root, dir)
 	info, err := os.Lstat(base)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, nil
@@ -180,7 +155,7 @@ func (s *snapshot) listDir(dir string) ([]string, error) {
 		if !d.Type().IsRegular() {
 			return nil
 		}
-		rel, err := filepath.Rel(s.root, p)
+		rel, err := filepath.Rel(s.Root, p)
 		if err != nil {
 			return err
 		}
@@ -192,12 +167,12 @@ func (s *snapshot) listDir(dir string) ([]string, error) {
 }
 
 // targetWorkspaces resolves a workspace filter; empty means all of them.
-func (s *snapshot) targetWorkspaces(filter []string) ([]string, error) {
+func (s *Snapshot) targetWorkspaces(filter []string) ([]string, error) {
 	if len(filter) == 0 {
-		return s.workspaces, nil
+		return s.Workspaces, nil
 	}
 	known := map[string]bool{}
-	for _, w := range s.workspaces {
+	for _, w := range s.Workspaces {
 		known[w] = true
 	}
 	var out []string
@@ -211,20 +186,20 @@ func (s *snapshot) targetWorkspaces(filter []string) ([]string, error) {
 	return out, nil
 }
 
-// hash fingerprints the inputs, so apply can refuse a plan made against
+// Hash fingerprints the inputs, so apply can refuse a plan made against
 // files that have changed since.
-func (s *snapshot) hash() string {
+func (s *Snapshot) Hash() string {
 	h := sha256.New()
-	for _, k := range sortedKeys(s.files) {
-		fmt.Fprintf(h, "%s\x00%d\x00", k, len(s.files[k]))
-		h.Write(s.files[k])
+	for _, k := range sortedKeys(s.Files) {
+		fmt.Fprintf(h, "%s\x00%d\x00", k, len(s.Files[k]))
+		h.Write(s.Files[k])
 	}
 	return hex.EncodeToString(h.Sum(nil))
 }
 
 // writeTo materializes the snapshot, with changes applied, under dir.
-func (s *snapshot) writeTo(dir string, changes map[string][]byte) error {
-	for rel, b := range s.files {
+func (s *Snapshot) writeTo(dir string, changes map[string][]byte) error {
+	for rel, b := range s.Files {
 		if c, ok := changes[rel]; ok {
 			b = c
 		}

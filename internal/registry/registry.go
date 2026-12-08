@@ -29,6 +29,8 @@ import (
 	"time"
 
 	"github.com/fabenejr/deplens/internal/cache"
+	"github.com/fabenejr/deplens/internal/changelog"
+	"github.com/fabenejr/deplens/internal/model"
 )
 
 // DefaultURL is the public npm registry.
@@ -47,8 +49,8 @@ const (
 
 // Errors callers can tell apart.
 var (
-	ErrNotFound  = errors.New("not found in the registry")
-	ErrInvalid   = errors.New("invalid package name or version")
+	ErrNotFound  = model.ErrNotPublished
+	ErrInvalid   = model.ErrInvalidPackage
 	ErrIntegrity = errors.New("tarball does not match the registry's integrity hash")
 )
 
@@ -184,16 +186,25 @@ func (c *Client) Manifest(ctx context.Context, name, version string) (*Manifest,
 	return &m, nil
 }
 
-// Package holds the texts of one published version that deplens reads.
-type Package struct {
-	Name    string `json:"name"`
-	Version string `json:"version"`
-	// Files maps a path inside the package (without the tarball's top
-	// directory) to its text: package.json, changelogs at the top level and
-	// type declarations anywhere outside node_modules.
-	Files map[string]string `json:"files"`
-	// Truncated is true when some declaration files were left out.
-	Truncated bool `json:"truncated,omitempty"`
+// Package holds the texts of one published version that deplens reads:
+// package.json, changelogs at the top level and type declarations anywhere
+// outside node_modules.
+type Package = model.Published
+
+// ValidName implements explain.Registry.
+func (c *Client) ValidName(name string) bool { return ValidName(name) }
+
+// Lookup implements explain.Registry. version may also be a dist-tag.
+func (c *Client) Lookup(ctx context.Context, name, version string) (*model.Release, error) {
+	m, err := c.Manifest(ctx, name, version)
+	if err != nil {
+		return nil, err
+	}
+	return &model.Release{
+		Version:    m.Version,
+		Repository: m.Repository,
+		Download:   func(ctx context.Context) (*model.Published, error) { return c.Package(ctx, m) },
+	}, nil
 }
 
 // Package downloads m's tarball, checks it against the registry's integrity
@@ -301,7 +312,7 @@ func keep(rel string) bool {
 	if rel == "package.json" {
 		return true
 	}
-	if !strings.Contains(rel, "/") && IsChangelog(rel) {
+	if !strings.Contains(rel, "/") && changelog.IsFile(rel) {
 		return true
 	}
 	if strings.Contains("/"+rel, "/node_modules/") {
@@ -314,17 +325,6 @@ func keep(rel string) bool {
 func IsDeclaration(p string) bool {
 	l := strings.ToLower(p)
 	return strings.HasSuffix(l, ".d.ts") || strings.HasSuffix(l, ".d.mts") || strings.HasSuffix(l, ".d.cts")
-}
-
-// IsChangelog reports whether a top-level file name looks like a changelog.
-func IsChangelog(name string) bool {
-	l := strings.ToLower(name)
-	stem := strings.TrimSuffix(strings.TrimSuffix(strings.TrimSuffix(l, ".md"), ".markdown"), ".txt")
-	switch stem {
-	case "changelog", "changes", "history", "releases", "release-notes", "release_notes":
-		return true
-	}
-	return false
 }
 
 // unpack reads a gzipped tar and keeps the files deplens reads. Paths drop

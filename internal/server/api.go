@@ -45,6 +45,28 @@ type WorkspaceSummary struct {
 	Direct  int `json:"direct"`
 }
 
+// EcosystemInfo names the ecosystem of the repository.
+type EcosystemInfo struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+	// Manifest is the file dependencies are declared in.
+	Manifest string `json:"manifest"`
+	// Installed is where the package manager puts them.
+	Installed string `json:"installed"`
+}
+
+// Capabilities say which features this run has, so the UI leaves out the
+// others.
+type Capabilities struct {
+	Peers   bool `json:"peers"`
+	Code    bool `json:"code"`
+	Plan    bool `json:"plan"`
+	Explain bool `json:"explain"`
+	APIDiff bool `json:"apiDiff"`
+	// Operations are the changes a plan can make.
+	Operations []string `json:"operations" tstype:"('update' | 'remove' | 'replace' | 'align' | 'catalog')[]"`
+}
+
 // Overview is returned by GET /api/overview.
 type Overview struct {
 	Manager         string             `json:"manager"`
@@ -53,7 +75,9 @@ type Overview struct {
 	Workspaces      []WorkspaceSummary `json:"workspaces"`
 	Counts          Counts             `json:"counts"`
 	// CodeScanned is false when deplens ran with -no-code.
-	CodeScanned bool `json:"codeScanned"`
+	CodeScanned  bool          `json:"codeScanned"`
+	Ecosystem    EcosystemInfo `json:"ecosystem"`
+	Capabilities Capabilities  `json:"capabilities"`
 }
 
 // DriftUsage is one workspace's direct use of a drifting package.
@@ -150,11 +174,12 @@ type CodeRef struct {
 	Line      int    `json:"line"`
 	Workspace string `json:"workspace"`
 	// Version is the installed version the import resolves to.
-	Version   string   `json:"version"`
-	Specifier string   `json:"specifier"`
-	Kind      string   `json:"kind" tstype:"'esm' | 'reexport' | 'cjs' | 'dynamic'"`
-	Symbols   []string `json:"symbols"`
-	TypeOnly  bool     `json:"typeOnly,omitempty"`
+	Version   string `json:"version"`
+	Specifier string `json:"specifier"`
+	// Kind is how the file imports it ("esm", "cjs"...), per ecosystem.
+	Kind     string   `json:"kind"`
+	Symbols  []string `json:"symbols"`
+	TypeOnly bool     `json:"typeOnly,omitempty"`
 	// ViaRoot is true when only the repository root declares the package.
 	ViaRoot bool `json:"viaRoot,omitempty"`
 }

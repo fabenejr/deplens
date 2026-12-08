@@ -2,9 +2,6 @@ package graph
 
 import (
 	"sort"
-	"strings"
-
-	"github.com/Masterminds/semver/v3"
 
 	"github.com/fabenejr/deplens/internal/model"
 )
@@ -43,7 +40,7 @@ func Drift(g *model.Graph) []DriftItem {
 	}
 	var items []DriftItem
 	for name, usages := range byName {
-		versions := distinct(usages, func(u Usage) string { return u.Version })
+		versions := distinct(g, usages, func(u Usage) string { return u.Version })
 		if len(versions) > 1 {
 			items = append(items, DriftItem{Name: name, Versions: versions, Usages: usages})
 		}
@@ -89,7 +86,7 @@ func Duplicates(g *model.Graph) []DuplicateItem {
 		if !dup {
 			continue
 		}
-		sort.Slice(vc, func(i, j int) bool { return CompareVersions(vc[i].Version, vc[j].Version) < 0 })
+		sort.Slice(vc, func(i, j int) bool { return g.CompareVersions(vc[i].Version, vc[j].Version) < 0 })
 		items = append(items, DuplicateItem{Name: name, Versions: vc})
 	}
 	sort.Slice(items, func(i, j int) bool {
@@ -146,7 +143,7 @@ func Peers(g *model.Graph) []PeerIssue {
 			switch {
 			case !ok && !optional:
 				kind = PeerMissing
-			case ok && !satisfies(rng, found):
+			case ok && !g.Satisfies(rng, found):
 				kind = PeerInvalid
 			default:
 				continue
@@ -172,25 +169,6 @@ func Peers(g *model.Graph) []PeerIssue {
 	return issues
 }
 
-// satisfies reports whether version is inside the npm-style range. Ranges it
-// cannot parse (protocols such as "workspace:" or "npm:") count as satisfied:
-// deplens only reports problems it is sure about.
-func satisfies(rng, version string) bool {
-	rng = strings.TrimSpace(rng)
-	if rng == "" || rng == "*" || rng == "latest" {
-		return true
-	}
-	c, err := semver.NewConstraint(rng)
-	if err != nil {
-		return true
-	}
-	v, err := semver.NewVersion(version)
-	if err != nil {
-		return true
-	}
-	return c.Check(v)
-}
-
 func dependents(g *model.Graph, id string) []string {
 	var labels []string
 	for _, e := range g.In(id) {
@@ -214,7 +192,7 @@ func mergeSorted(a, b []string) []string {
 	return out
 }
 
-func distinct[T any](items []T, key func(T) string) []string {
+func distinct[T any](g *model.Graph, items []T, key func(T) string) []string {
 	set := map[string]bool{}
 	for _, it := range items {
 		set[key(it)] = true
@@ -223,23 +201,6 @@ func distinct[T any](items []T, key func(T) string) []string {
 	for k := range set {
 		out = append(out, k)
 	}
-	sort.Slice(out, func(i, j int) bool { return CompareVersions(out[i], out[j]) < 0 })
+	sort.Slice(out, func(i, j int) bool { return g.CompareVersions(out[i], out[j]) < 0 })
 	return out
-}
-
-// CompareVersions orders semver versions semantically and anything else
-// lexically after them.
-func CompareVersions(a, b string) int {
-	va, errA := semver.NewVersion(a)
-	vb, errB := semver.NewVersion(b)
-	switch {
-	case errA == nil && errB == nil:
-		return va.Compare(vb)
-	case errA == nil:
-		return -1
-	case errB == nil:
-		return 1
-	default:
-		return strings.Compare(a, b)
-	}
 }

@@ -5,7 +5,7 @@ import (
 	"io"
 	"strings"
 
-	"github.com/fabenejr/deplens/internal/lockfile/pnpm"
+	"github.com/fabenejr/deplens/internal/ecosystem"
 	"github.com/fabenejr/deplens/internal/model"
 	"github.com/fabenejr/deplens/internal/refs"
 	"github.com/fabenejr/deplens/internal/scanner"
@@ -13,13 +13,13 @@ import (
 
 // loadRefs scans the source files under dir and resolves them against g.
 // Unreadable files are reported but do not fail the command.
-func loadRefs(dir string, g *model.Graph, stderr io.Writer) *refs.Index {
-	return refs.Build(g, dir, scanFiles(dir, stderr))
+func loadRefs(code ecosystem.Code, dir string, g *model.Graph, stderr io.Writer) *refs.Index {
+	return code.Index(g, dir, scanFiles(code, dir, stderr))
 }
 
 // scanFiles scans the source files under dir, reporting unreadable ones.
-func scanFiles(dir string, stderr io.Writer) []scanner.FileResult {
-	files, err := scanner.ScanDir(dir, scanner.Options{})
+func scanFiles(code ecosystem.Code, dir string, stderr io.Writer) []scanner.FileResult {
+	files, err := code.Scan(dir)
 	if err != nil {
 		fmt.Fprintf(stderr, "deplens: some files could not be scanned:\n%v\n", err)
 	}
@@ -43,11 +43,14 @@ func runRefs(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stderr, "usage: deplens refs [flags] <package>[@version]")
 		return exitUsage
 	}
-	g, ok := loadGraph(*f.dir, stderr)
-	if !ok {
-		return exitProblems
+	eco, g, exit := f.open(stderr)
+	if g == nil {
+		return exit
 	}
-	name, version := pnpm.SplitKey(f.fs.Arg(0))
+	if eco.Code() == nil {
+		return unavailable(stderr, eco, "refs")
+	}
+	name, version := splitSpec(f.fs.Arg(0))
 	var targets []string
 	for _, n := range g.Nodes() {
 		if n.Name == name && (version == "" || n.Version == version) {
@@ -58,13 +61,13 @@ func runRefs(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "deplens: %s is not installed\n", f.fs.Arg(0))
 		return exitProblems
 	}
-	idx := loadRefs(*f.dir, g, stderr)
+	idx := loadRefs(eco.Code(), *f.dir, g, stderr)
 	found := idx.To(targets...)
 	res := refsResult{Package: f.fs.Arg(0), Targets: targets, Symbols: refs.Symbols(found), References: nonNilRefs(found)}
-	return finish(f, stdout, stderr, res, 0, func() { printRefs(stdout, g, res) })
+	return finish(f, stdout, stderr, res, 0, func() { printRefs(stdout, g, res, eco.Info().PlainImport) })
 }
 
-func printRefs(w io.Writer, g *model.Graph, res refsResult) {
+func printRefs(w io.Writer, g *model.Graph, res refsResult, plain model.ImportKind) {
 	files := map[string]bool{}
 	for _, r := range res.References {
 		files[r.File] = true
@@ -95,7 +98,7 @@ func printRefs(w io.Writer, g *model.Graph, res refsResult) {
 			detail = "(side effect)"
 		}
 		var notes []string
-		if r.Kind != string(scanner.KindESM) {
+		if r.Kind != string(plain) {
 			notes = append(notes, r.Kind)
 		}
 		if r.TypeOnly {
@@ -117,11 +120,14 @@ func runUndeclared(args []string, stdout, stderr io.Writer) int {
 	if code, ok := parseFlags(f.fs, args); !ok {
 		return code
 	}
-	g, ok := loadGraph(*f.dir, stderr)
-	if !ok {
-		return exitProblems
+	eco, g, exit := f.open(stderr)
+	if g == nil {
+		return exit
 	}
-	items := loadRefs(*f.dir, g, stderr).Undeclared
+	if eco.Code() == nil {
+		return unavailable(stderr, eco, "undeclared")
+	}
+	items := loadRefs(eco.Code(), *f.dir, g, stderr).Undeclared
 	if items == nil {
 		items = []refs.Undeclared{}
 	}
@@ -138,7 +144,7 @@ func runUndeclared(args []string, stdout, stderr io.Writer) int {
 			fmt.Fprintf(stdout, "%-24s %-32s %s, %d file(s), first at %s:%d\n",
 				g.Node(u.Workspace).Label(), u.Package, state, u.Files, u.First.File, u.First.Line)
 		}
-		fmt.Fprintf(stdout, "\n%d undeclared import(s): add them to the workspace's package.json\n", len(items))
+		fmt.Fprintf(stdout, "\n%d undeclared import(s): add them to the workspace's %s\n", len(items), eco.Info().Manifest)
 	})
 }
 

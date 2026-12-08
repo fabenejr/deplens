@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { apiPost, asApiError, useApi, type ApiError } from '../api/client'
 import type { ApplyResult, CodeImpact, DirectChange, Plan, PlanFile, PlanProblem } from '../api/types'
+import { useEcosystem } from '../ecosystem'
 import { FilePath } from './CodeUsage'
 import { ExplainSection } from './Explain'
 import { KindMark } from './kinds'
@@ -22,6 +23,7 @@ const PROBLEM_NAMES: Record<PlanProblem['kind'], string> = {
 /** A simulated change: what it writes, what it changes, and the button that commits it. */
 export function PlanView({ id }: { id: string }) {
   const res = useApi<Plan>(`plans/${encodeURIComponent(id)}`)
+  const { capabilities } = useEcosystem()
   if (res.status === 'loading') return <Loading />
   if (res.status === 'error') {
     return (
@@ -67,7 +69,7 @@ export function PlanView({ id }: { id: string }) {
         </section>
       )}
 
-      {p.explainable.length > 0 && <ExplainSection plan={p} />}
+      {capabilities.explain && p.explainable.length > 0 && <ExplainSection plan={p} />}
 
       <section className="plan-section" aria-labelledby="plan-versions">
         <h2 id="plan-versions">Installed versions</h2>
@@ -135,6 +137,7 @@ function Verdict({ plan: p, breaking }: { plan: Plan; breaking: number }) {
 }
 
 function ApplyPanel({ plan }: { plan: Plan }) {
+  const { installed } = useEcosystem().ecosystem
   const [state, setState] = useState<{ status: 'idle' } | { status: 'applying' } | { status: 'error'; error: ApiError } | { status: 'done'; result: ApplyResult }>(
     plan.applied ? { status: 'done', result: plan.applied } : { status: 'idle' },
   )
@@ -155,7 +158,7 @@ function ApplyPanel({ plan }: { plan: Plan }) {
           Committed <span className="mono">{r.commit}</span> on the new branch <span className="mono">{r.branch}</span>, from {r.base}.
         </p>
         <p>
-          Run <code>{r.next}</code> to update node_modules, then run your tests. deplens does not install packages because installing runs their scripts.
+          Run <code>{r.next}</code> to update {installed}, then run your tests. deplens does not install packages because installing runs their scripts.
         </p>
         <p>
           <a href="/">Back to the overview</a> <span className="muted">(reloads the graph of the new branch)</span>

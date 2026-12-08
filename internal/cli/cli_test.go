@@ -102,6 +102,18 @@ func TestRunDepCommands(t *testing.T) {
 	}
 }
 
+func TestEcosystemFlag(t *testing.T) {
+	if code, stdout, stderr := run("drift", "-ecosystem", "node", "-dir", fixtureDir); code != 0 || !strings.Contains(stdout, "zod") {
+		t.Errorf("named: code=%d stderr=%q", code, stderr)
+	}
+	for _, cmd := range []string{"drift", "scan", "mcp", "ui"} {
+		code, _, stderr := run(cmd, "-ecosystem", "cobol")
+		if code != exitUsage || !strings.Contains(stderr, `unknown ecosystem "cobol" (supported: node)`) {
+			t.Errorf("%s: code=%d stderr=%q", cmd, code, stderr)
+		}
+	}
+}
+
 func TestRunDepCommandsJSON(t *testing.T) {
 	code, stdout, _ := run("peers", "-json", "-dir", fixtureDir)
 	if code != 0 {

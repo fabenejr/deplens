@@ -13,7 +13,7 @@ import (
 const (
 	maxSearchHits = 50
 	maxChains     = 50
-	maxQueryLen   = 214 // npm's maximum package name length
+	maxQueryLen   = 214 // longest package name accepted
 	maxReferences = 500
 )
 
@@ -104,6 +104,9 @@ func (s *Server) overview(w http.ResponseWriter, _ *http.Request) {
 	st := s.cur()
 	g := st.graph
 	ov := Overview{Manager: g.Manager, LockfileVersion: g.LockfileVersion, Root: s.root}
+	info := s.eco.Info()
+	ov.Ecosystem = EcosystemInfo{ID: info.ID, Name: info.Name, Manifest: info.Manifest, Installed: info.Installed}
+	ov.Capabilities = s.capabilities(g.Manager)
 	packages := map[string]bool{}
 	for _, n := range g.Nodes() {
 		if n.Kind == model.KindPackage {
@@ -127,6 +130,20 @@ func (s *Server) overview(w http.ResponseWriter, _ *http.Request) {
 		ov.Counts.SourceFiles = st.refs.Files
 	}
 	writeJSON(w, ov)
+}
+
+// capabilities are what the ecosystem has and this run turned on.
+func (s *Server) capabilities(manager string) Capabilities {
+	c := s.eco.Capabilities(manager)
+	out := Capabilities{Peers: c.Peers, Code: c.Code, APIDiff: c.APIDiff, Operations: []string{}}
+	out.Plan = c.Plan && s.plans != nil
+	out.Explain = c.Explain && out.Plan && s.plans.cfg.Explain != nil
+	if out.Plan {
+		for _, op := range c.Operations {
+			out.Operations = append(out.Operations, string(op))
+		}
+	}
+	return out
 }
 
 func (s *Server) drift(w http.ResponseWriter, _ *http.Request) {
@@ -198,7 +215,7 @@ func (st *state) hit(name string) SearchHit {
 	for _, n := range st.idx.byName[name] {
 		set[n.Version] = true
 	}
-	return SearchHit{Name: name, Versions: sortedVersions(set), Instances: len(st.idx.byName[name]), Direct: st.idx.direct[name]}
+	return SearchHit{Name: name, Versions: sortedVersions(st.graph, set), Instances: len(st.idx.byName[name]), Direct: st.idx.direct[name]}
 }
 
 // pkg returns everything the focus mode needs about one package.
@@ -225,7 +242,7 @@ func (s *Server) pkg(w http.ResponseWriter, r *http.Request) {
 			instances = append(instances, n)
 		}
 	}
-	d.Versions = sortedVersions(versions)
+	d.Versions = sortedVersions(g, versions)
 	if len(instances) == 0 {
 		writeError(w, http.StatusNotFound, name+"@"+version+" is not installed")
 		return
@@ -342,12 +359,12 @@ func dependentLabels(g *model.Graph, instances []*model.Node, version string) []
 	return out
 }
 
-func sortedVersions(set map[string]bool) []string {
+func sortedVersions(g *model.Graph, set map[string]bool) []string {
 	out := make([]string, 0, len(set))
 	for v := range set {
 		out = append(out, v)
 	}
-	sort.Slice(out, func(i, j int) bool { return graph.CompareVersions(out[i], out[j]) < 0 })
+	sort.Slice(out, func(i, j int) bool { return g.CompareVersions(out[i], out[j]) < 0 })
 	return out
 }
 

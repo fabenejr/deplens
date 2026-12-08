@@ -15,7 +15,9 @@ import (
 // -ldflags "-X .../internal/cli.Version=...".
 var Version = "0.0.1"
 
-const usage = `deplens — see, explain and manage your Node.js dependencies
+const usageFormat = `deplens — see, explain and manage your project's dependencies
+
+Supports: %s
 
 Usage:
   deplens [command] [flags]       (no command: same as 'deplens ui')
@@ -39,12 +41,22 @@ Commands:
   version              print the version
 
 Common flags:
-  -dir string   repository root containing the lockfile (default ".")
-  -json         machine-readable output
-  -check        exit with status 1 when problems are found (drift, dupes, peers, undeclared)
+  -dir string      repository root containing the lockfile (default ".")
+  -ecosystem id    %s; detected from the lockfile when empty
+  -json            machine-readable output
+  -check           exit with status 1 when problems are found (drift, dupes, peers, undeclared)
 
 Run 'deplens <command> -h' for all flags of a command.
 `
+
+// usage is the help text, naming the supported ecosystems.
+func usage() string {
+	supports := make([]string, len(ecosystems))
+	for i, e := range ecosystems {
+		supports[i] = e.Info().Description
+	}
+	return fmt.Sprintf(usageFormat, strings.Join(supports, ", "), ecosystemIDs())
+}
 
 // exit codes
 const (
@@ -68,7 +80,7 @@ func Run(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stdout, Version)
 		return exitOK
 	case "help", "-h", "--help":
-		fmt.Fprint(stdout, usage)
+		fmt.Fprint(stdout, usage())
 		return exitOK
 	case "ui":
 		return runUI(rest, stdout, stderr)
@@ -95,7 +107,7 @@ func Run(args []string, stdout, stderr io.Writer) int {
 	case "auth":
 		return runAuth(rest, stdout, stderr)
 	default:
-		fmt.Fprintf(stderr, "deplens: unknown command %q\n\n%s", cmd, usage)
+		fmt.Fprintf(stderr, "deplens: unknown command %q\n\n%s", cmd, usage())
 		return exitUsage
 	}
 }

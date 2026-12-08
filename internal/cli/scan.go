@@ -14,6 +14,7 @@ func runScan(args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("scan", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	asJSON := fs.Bool("json", false, "print per-file results as JSON")
+	ecoID := ecosystemFlag(fs)
 	if code, ok := parseFlags(fs, args); !ok {
 		return code
 	}
@@ -22,10 +23,14 @@ func runScan(args []string, stdout, stderr io.Writer) int {
 		dir = fs.Arg(0)
 	}
 
-	results, err := scanner.ScanDir(dir, scanner.Options{})
-	if err != nil {
-		fmt.Fprintf(stderr, "deplens: some files could not be scanned:\n%v\n", err)
+	eco, ok := selectEcosystem(dir, *ecoID, stderr)
+	if !ok {
+		return exitUsage
 	}
+	if eco.Code() == nil {
+		return unavailable(stderr, eco, "scan")
+	}
+	results := scanFiles(eco.Code(), dir, stderr)
 
 	if *asJSON {
 		if err := writeJSON(stdout, results); err != nil {
@@ -38,7 +43,7 @@ func runScan(args []string, stdout, stderr io.Writer) int {
 	return exitOK
 }
 
-// printScanSummary prints one line per npm package: files using it and symbols used.
+// printScanSummary prints one line per package: files using it and symbols used.
 func printScanSummary(w io.Writer, results []scanner.FileResult) {
 	type usage struct {
 		files   map[string]bool

@@ -8,6 +8,11 @@ All notable changes to deplens are listed here. The format follows [Keep a Chang
 
 - Prebuilt binaries with the web UI for Linux (x64 and arm64), macOS (Apple silicon and Intel) and Windows (x64), with checksums and build provenance.
 - AI settings in the web UI: choose a provider and model, save a key, sign in through the browser, test and sign out, without restarting.
+- `-ecosystem` flag; the ecosystem is detected from the lockfile when it is not given. Only Node.js (`node`) exists so far.
+
+### Changed
+
+- The core no longer assumes Node.js: lockfiles, versions, code scanning, planning and explaining sit behind an ecosystem interface ([ADR-0022](docs/adr/0022-ecosystems.md)). `/api/overview` reports the ecosystem and its capabilities.
 
 ### Fixed
 

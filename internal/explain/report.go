@@ -23,8 +23,8 @@ type Payload struct {
 	Hash   string `json:"hash"`
 }
 
-const systemPrompt = `You explain to a developer what upgrading one npm dependency changes for their code.
-Use only the evidence in the message: changelog excerpts (ids E1, E2, ...) and differences between the two versions' TypeScript declarations (ids D1, D2, ...). The declaration differences are computed by a tool and are exact; the changelog is written by the package's authors.
+const systemPromptFormat = `You explain to a developer what upgrading one %[1]s changes for their code.
+Use only the evidence in the message: changelog excerpts (ids E1, E2, ...) and differences between the two versions' %[2]s (ids D1, D2, ...). The declaration differences are computed by a tool and are exact; the changelog is written by the package's authors.
 Rules:
 - Each item states one concrete change in a short sentence and cites in "citations" the ids it is based on.
 - If an item is your own inference and the evidence does not state it, give it no citations.
@@ -32,6 +32,17 @@ Rules:
 - severity: "breaking" when code may stop compiling or working, "behavior" when it keeps working but behaves differently, "deprecation" when something still works but is deprecated, "info" otherwise.
 - At most 12 items. Do not invent versions, APIs or migration steps. If the evidence is thin, say so in the summary.
 - "summary" is two or three sentences: is this upgrade likely to need code changes, and where.`
+
+// orElse returns w with generic words where the ecosystem set none.
+func (w Words) orElse() Words {
+	if w.Dependency == "" {
+		w.Dependency = "dependency"
+	}
+	if w.Declarations == "" {
+		w.Declarations = "type declarations"
+	}
+	return w
+}
 
 // schema is the JSON shape the provider must answer with (see ai.Request).
 var schema = object(map[string]any{
@@ -68,7 +79,8 @@ func BuildPayload(e *Evidence) Payload {
 		fmt.Fprintf(&b, "Symbols the repository imports from it: %s\n", strings.Join(e.Used, ", "))
 	}
 
-	b.WriteString("\nDifferences in the TypeScript declarations:\n")
+	words := e.words.orElse()
+	fmt.Fprintf(&b, "\nDifferences in the %s:\n", words.Declarations)
 	switch {
 	case e.API.Unsupported != "":
 		fmt.Fprintf(&b, "Not available: %s.\n", e.API.Unsupported)
@@ -104,7 +116,7 @@ func BuildPayload(e *Evidence) Payload {
 	if e.OmittedVersions > 0 {
 		fmt.Fprintf(&b, "(%d patch releases in the range were left out)\n", e.OmittedVersions)
 	}
-	p := Payload{System: systemPrompt, Prompt: b.String()}
+	p := Payload{System: fmt.Sprintf(systemPromptFormat, words.Dependency, words.Declarations), Prompt: b.String()}
 	sum := sha256.Sum256([]byte(p.System + "\x00" + p.Prompt))
 	p.Hash = hex.EncodeToString(sum[:])
 	return p

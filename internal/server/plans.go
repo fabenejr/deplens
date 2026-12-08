@@ -133,8 +133,13 @@ func (s *Server) createPlan(w http.ResponseWriter, r *http.Request) {
 	}
 	op := planner.Op{Kind: planner.OpKind(req.Kind), Package: req.Package, Spec: req.Spec, With: req.With, Workspaces: req.Workspaces}
 	st := s.cur()
+	backend := s.eco.Planner()
+	if backend == nil {
+		writeError(w, http.StatusServiceUnavailable, "planning changes is not supported for "+s.eco.Info().Name+" projects")
+		return
+	}
 	p, err := planner.Build(r.Context(), s.root, st.graph, op, planner.Options{
-		Runner: s.plans.cfg.Runner, Files: s.plans.cfg.Files, Latest: s.plans.cfg.Latest,
+		Backend: backend, Runner: s.plans.cfg.Runner, Files: s.plans.cfg.Files, Latest: s.plans.cfg.Latest,
 	})
 	if err != nil {
 		writePlanError(w, err)
@@ -186,8 +191,8 @@ func (s *Server) applyPlan(w http.ResponseWriter, r *http.Request) {
 	if s.plans.cfg.Load != nil {
 		if g, err := s.plans.cfg.Load(); err == nil {
 			var code *refs.Index
-			if s.plans.cfg.Files != nil {
-				code = refs.Build(g, s.root, s.plans.cfg.Files)
+			if scan := s.eco.Code(); scan != nil && s.plans.cfg.Files != nil {
+				code = scan.Index(g, s.root, s.plans.cfg.Files)
 			}
 			s.setState(g, code)
 		}
@@ -218,7 +223,7 @@ func planView(p *planner.Plan, g *model.Graph) Plan {
 		Request: PlanRequest{Kind: string(p.Op.Kind), Package: p.Op.Package, Spec: p.Op.Spec, With: p.Op.With, Workspaces: p.Op.Workspaces},
 		Files:   []PlanFile{}, Versions: []VersionChange{}, Direct: []DirectChange{},
 		Introduced: []PlanProblem{}, Fixed: []PlanProblem{}, Code: []CodeImpact{},
-		Explainable: explainTargets(p),
+		Explainable: explainTargets(p, g),
 	}
 	for _, f := range p.Files {
 		pf := PlanFile{Path: f.Path, Lockfile: f.Lockfile, Added: f.Added, Removed: f.Removed, Diff: []DiffLine{}}

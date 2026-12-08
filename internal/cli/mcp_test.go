@@ -6,12 +6,14 @@ import (
 	"testing"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
+
+	"github.com/fabenejr/deplens/internal/ecosystem/node"
 )
 
 func TestMCPTools(t *testing.T) {
 	ctx := context.Background()
 	serverSide, clientSide := mcp.NewInMemoryTransports()
-	if _, err := newMCPServer("../../testdata/does-not-exist").Connect(ctx, serverSide, nil); err != nil {
+	if _, err := newMCPServer("../../testdata/does-not-exist", node.Ecosystem{}).Connect(ctx, serverSide, nil); err != nil {
 		t.Fatal(err)
 	}
 	session, err := mcp.NewClient(&mcp.Implementation{Name: "test", Version: "1"}, nil).Connect(ctx, clientSide, nil)

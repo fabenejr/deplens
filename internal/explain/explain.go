@@ -1,29 +1,50 @@
 // Package explain gathers the evidence about a version change of one
-// package (changelog excerpts and the API diff of its type declarations),
-// builds the exact text an AI provider would receive, and turns the
-// provider's answer into a report whose every claim cites that evidence or
-// is marked as a guess (ADR-0006, ADR-0017).
+// package (changelog excerpts and the API diff of its published
+// declarations), builds the exact text an AI provider would receive, and
+// turns the provider's answer into a report whose every claim cites that
+// evidence or is marked as a guess (ADR-0006, ADR-0017).
 package explain
 
 import (
 	"context"
 	"errors"
 	"fmt"
-	"regexp"
 	"sort"
 	"strings"
 
 	"github.com/fabenejr/deplens/internal/apidiff"
 	"github.com/fabenejr/deplens/internal/cache"
 	"github.com/fabenejr/deplens/internal/changelog"
-	"github.com/fabenejr/deplens/internal/registry"
+	"github.com/fabenejr/deplens/internal/model"
 )
+
+// Registry reads the published packages of one ecosystem.
+type Registry interface {
+	// ValidName reports whether name is a package name safe to request.
+	ValidName(name string) bool
+	// Lookup describes name at version. Errors wrap model.ErrInvalidPackage
+	// or model.ErrNotPublished when that is what happened.
+	Lookup(ctx context.Context, name, version string) (*model.Release, error)
+}
 
 // Sources are where evidence comes from.
 type Sources struct {
-	Registry  *registry.Client
+	Registry  Registry
 	Changelog *changelog.Fetcher
 	Cache     *cache.Dir
+	// API reads the public API from a published package's files; nil when
+	// the ecosystem has no way to compare two versions.
+	API func(name string, files map[string]string) *apidiff.API
+	// Words name the ecosystem's things in the text sent to the provider.
+	Words Words
+	// Versions is the ecosystem's version scheme.
+	Versions model.Versions
+}
+
+// Words are how the provider's input names an ecosystem's things.
+type Words struct {
+	Dependency   string // "npm dependency"
+	Declarations string // "TypeScript declarations"
 }
 
 // Request names a change: one package from one installed version to another.
@@ -54,31 +75,27 @@ type Evidence struct {
 	MissingMajors []string     `json:"missingMajors,omitempty"`
 	API           apidiff.Diff `json:"api"`
 	Notes         []string     `json:"notes,omitempty"`
+
+	words Words
 }
 
 // ErrSameVersion is returned when there is nothing to explain.
 var ErrSameVersion = errors.New("from and to are the same version")
 
-var exactRE = regexp.MustCompile(`^\d+\.\d+\.\d+(?:-[0-9A-Za-z][0-9A-Za-z.-]*)?`)
-
-// Exact returns the plain semver part of an installed version string
-// ("1.2.3(react@18)" or "1.2.3_peer" give "1.2.3").
-func Exact(v string) string { return exactRE.FindString(v) }
-
 // Gather fetches the evidence for req. Only a failure to read the target
 // version is an error; anything else becomes a note.
 func Gather(ctx context.Context, src Sources, req Request) (*Evidence, error) {
-	if !registry.ValidName(req.Package) {
-		return nil, fmt.Errorf("%w: %q", registry.ErrInvalid, req.Package)
+	if !src.Registry.ValidName(req.Package) {
+		return nil, fmt.Errorf("%w: %q", model.ErrInvalidPackage, req.Package)
 	}
 	if req.To == "" {
 		req.To = "latest"
 	}
-	toM, err := src.Registry.Manifest(ctx, req.Package, req.To)
+	toR, err := src.Registry.Lookup(ctx, req.Package, req.To)
 	if err != nil {
 		return nil, err
 	}
-	e := &Evidence{Package: req.Package, From: req.From, To: toM.Version, Scanned: req.Used != nil, Excerpts: []changelog.Excerpt{}}
+	e := &Evidence{Package: req.Package, From: req.From, To: toR.Version, Scanned: req.Used != nil, Excerpts: []changelog.Excerpt{}, words: src.Words}
 	if req.Used != nil {
 		e.Used = append([]string{}, req.Used...)
 		sort.Strings(e.Used)
@@ -86,7 +103,7 @@ func Gather(ctx context.Context, src Sources, req Request) (*Evidence, error) {
 	if e.From == e.To {
 		return nil, ErrSameVersion
 	}
-	toP, err := src.Registry.Package(ctx, toM)
+	toP, err := toR.Download(ctx)
 	if err != nil {
 		if ctx.Err() != nil {
 			return nil, ctx.Err()
@@ -94,11 +111,11 @@ func Gather(ctx context.Context, src Sources, req Request) (*Evidence, error) {
 		e.Notes = append(e.Notes, "could not read the published files of "+req.Package+"@"+e.To+": "+err.Error())
 	}
 
-	var fromP *registry.Package
-	if e.From != "" {
-		fromM, err := src.Registry.Manifest(ctx, req.Package, e.From)
+	var fromP *model.Published
+	if e.From != "" && src.API != nil {
+		fromR, err := src.Registry.Lookup(ctx, req.Package, e.From)
 		if err == nil {
-			fromP, err = src.Registry.Package(ctx, fromM)
+			fromP, err = fromR.Download(ctx)
 		}
 		if err != nil {
 			if ctx.Err() != nil {
@@ -109,12 +126,14 @@ func Gather(ctx context.Context, src Sources, req Request) (*Evidence, error) {
 	}
 
 	switch {
+	case src.API == nil:
+		e.API = apidiff.Diff{Unsupported: "deplens cannot compare the API of two versions in this ecosystem", Changes: []apidiff.Change{}}
 	case e.From == "":
 		e.API = apidiff.Diff{Unsupported: "the package is new to the repository: there is no earlier version to compare", Changes: []apidiff.Change{}}
 	case fromP == nil || toP == nil:
 		e.API = apidiff.Diff{Unsupported: "the declarations of both versions are needed", Changes: []apidiff.Change{}}
 	default:
-		e.API = apidiff.Compare(apidiff.Extract(req.Package, fromP.Files), apidiff.Extract(req.Package, toP.Files), req.Used)
+		e.API = apidiff.Compare(src.API(req.Package, fromP.Files), src.API(req.Package, toP.Files), req.Used)
 		if fromP.Truncated || toP.Truncated {
 			e.API.Partial = true
 		}
@@ -126,7 +145,7 @@ func Gather(ctx context.Context, src Sources, req Request) (*Evidence, error) {
 	if e.From == "" {
 		e.Notes = append(e.Notes, "the changelog is read only for upgrades, from an installed version")
 	} else {
-		res, err := src.Changelog.Collect(ctx, toP, e.From, e.To, toM.Repository)
+		res, err := src.Changelog.Collect(ctx, toP, e.From, e.To, toR.Repository)
 		if err != nil {
 			return nil, err
 		}

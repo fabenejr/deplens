@@ -74,7 +74,7 @@ func versionChanges(before, after *model.Graph) []VersionChange {
 	}
 	var out []VersionChange
 	for _, n := range sortedKeys(names) {
-		bv, av := sortedVersions(b[n]), sortedVersions(a[n])
+		bv, av := sortedVersions(before, b[n]), sortedVersions(after, a[n])
 		if strings.Join(bv, "\x00") != strings.Join(av, "\x00") {
 			out = append(out, VersionChange{Name: n, Before: bv, After: av})
 		}
@@ -96,12 +96,12 @@ func versionsByName(g *model.Graph) map[string]map[string]bool {
 	return out
 }
 
-func sortedVersions(set map[string]bool) []string {
+func sortedVersions(g *model.Graph, set map[string]bool) []string {
 	out := make([]string, 0, len(set))
 	for v := range set {
 		out = append(out, v)
 	}
-	sort.Slice(out, func(i, j int) bool { return graph.CompareVersions(out[i], out[j]) < 0 })
+	sort.Slice(out, func(i, j int) bool { return g.CompareVersions(out[i], out[j]) < 0 })
 	return out
 }
 

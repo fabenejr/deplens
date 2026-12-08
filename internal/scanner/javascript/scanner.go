@@ -1,9 +1,9 @@
-// Package scanner extracts module imports and the symbols they bring in from
+// Package javascript extracts module imports and the symbols they bring in from
 // JavaScript and TypeScript source files, using tree-sitter.
 //
 // It is a syntax-level scanner: it does not type-check or resolve modules.
 // See docs/adr/0005-symbol-level-code-references.md.
-package scanner
+package javascript
 
 import (
 	"errors"
@@ -14,10 +14,12 @@ import (
 	sitter "github.com/tree-sitter/go-tree-sitter"
 	javascript "github.com/tree-sitter/tree-sitter-javascript/bindings/go"
 	typescript "github.com/tree-sitter/tree-sitter-typescript/bindings/go"
+
+	"github.com/fabenejr/deplens/internal/model"
 )
 
 // Kind describes how a module is referenced.
-type Kind string
+type Kind = model.ImportKind
 
 // Kinds of module reference.
 const (
@@ -29,26 +31,13 @@ const (
 
 // Symbol names with a special meaning.
 const (
-	SymbolDefault   = "default" // default import / export
-	SymbolNamespace = "*"       // namespace import, star re-export, or whole-module CJS use
+	SymbolDefault   = model.SymbolDefault   // default import / export
+	SymbolNamespace = model.SymbolNamespace // namespace import, star re-export, or whole-module CJS use
 )
 
-// Import is a single reference from a source file to a module.
-type Import struct {
-	// Specifier is the module specifier exactly as written, e.g. "lodash/merge".
-	Specifier string `json:"specifier"`
-	// Package is the npm package name for bare specifiers ("lodash", "@scope/pkg").
-	// Empty for relative paths, URLs and Node.js built-ins.
-	Package string `json:"package,omitempty"`
-	Kind    Kind   `json:"kind"`
-	// Symbols are the imported names as exported by the module (not local aliases).
-	// Empty for side-effect imports such as `import 'x'`.
-	Symbols []string `json:"symbols,omitempty"`
-	// TypeOnly is true when the whole import is erased at runtime (`import type`).
-	TypeOnly bool `json:"typeOnly,omitempty"`
-	// Line is the 1-based line of the reference.
-	Line int `json:"line"`
-}
+// Import is a single reference from a source file to a module. Package is
+// empty for relative paths, URLs and Node.js built-ins.
+type Import = model.Import
 
 // Lang is a grammar supported by the scanner.
 type Lang int

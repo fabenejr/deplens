@@ -5,9 +5,9 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Sponsor](https://img.shields.io/badge/sponsor-GitHub%20Sponsors-ea4aaa?logo=githubsponsors&logoColor=white)](https://github.com/sponsors/fabenejr)
 
-**See why every package is in your Node.js project, where your code uses it, and what changing it would break.**
+**See why every package is in your project, where your code uses it, and what changing it would break.**
 
-You declared a few dozen packages. `node_modules` has a thousand. deplens reads your lockfile and your source code and shows the difference, on your machine, in the browser or in the terminal.
+You declared a few dozen packages. Your lockfile installs a thousand. deplens reads your lockfile and your source code and shows the difference, on your machine, in the browser or in the terminal.
 
 <p align="center">
   <a href="#the-chain-graph-in-2d-3d-and-full-screen"><img src="docs/images/graph-3d.gif" width="960" alt="The 3D chain graph turning, then lighting up the paths that go through next on the way to react"></a>
@@ -31,7 +31,7 @@ You declared a few dozen packages. `node_modules` has a thousand. deplens reads 
 | What changed between two versions? | "What changes in …" | `deplens explain zod` |
 | Can my AI assistant ask these? | | `deplens mcp` |
 
-Works with **pnpm** (`pnpm-lock.yaml` 9.x) and **npm** (`package-lock.json` v2 or v3), with or without workspaces, on Windows, macOS and Linux.
+Today it reads **Node.js** projects that use **pnpm** (`pnpm-lock.yaml` 9.x) or **npm** (`package-lock.json` v2 or v3), with or without workspaces, on Windows, macOS and Linux. Support for Python and Rust is planned.
 
 ## Install
 
@@ -153,7 +153,7 @@ Your package manager resolves the change in a temporary copy. You see the file d
 
 ## Command line
 
-Commands that read your project take `-dir <project>`, and the ones that print a report take `-json`.
+Commands that read your project take `-dir <project>`, and the ones that print a report take `-json`. The ecosystem is detected from the lockfile; `-ecosystem node` names it.
 
 | Command | What it does |
 |---|---|
@@ -372,6 +372,7 @@ The UI listens on `127.0.0.1` only and every request needs the token from the pr
 ## Not supported yet
 
 - Yarn and Bun lockfiles.
+- Python, Rust and other ecosystems: only JavaScript and TypeScript projects are read so far.
 - Finding declared dependencies that nothing uses.
 - `overrides`, `resolutions` and named pnpm catalogs.
 - In `explain`: private registries that require authentication, `@types/*` packages and subpath exports.

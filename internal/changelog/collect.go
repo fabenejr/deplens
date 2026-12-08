@@ -18,7 +18,7 @@ import (
 	"github.com/Masterminds/semver/v3"
 
 	"github.com/fabenejr/deplens/internal/cache"
-	"github.com/fabenejr/deplens/internal/registry"
+	"github.com/fabenejr/deplens/internal/model"
 )
 
 // Where an excerpt comes from.
@@ -86,7 +86,7 @@ const remoteTTL = 12 * time.Hour
 // source only fills versions the earlier ones did not cover, and is skipped
 // once to is covered. Failures become notes; only a cancelled context is an
 // error. A nil Fetcher reads only the tarball.
-func (f *Fetcher) Collect(ctx context.Context, pkg *registry.Package, from, to string, repository json.RawMessage) (*Result, error) {
+func (f *Fetcher) Collect(ctx context.Context, pkg *model.Published, from, to string, repository json.RawMessage) (*Result, error) {
 	hi, err := semver.StrictNewVersion(to)
 	if err != nil {
 		return nil, fmt.Errorf("%q is not a version", to)
@@ -117,7 +117,7 @@ func (f *Fetcher) Collect(ctx context.Context, pkg *registry.Package, from, to s
 
 	if pkg != nil {
 		for _, name := range sortedFiles(pkg.Files) {
-			if strings.Contains(name, "/") || !registry.IsChangelog(name) {
+			if strings.Contains(name, "/") || !IsFile(name) {
 				continue
 			}
 			for _, s := range Sections(pkg.Files[name], from, to) {
@@ -464,4 +464,15 @@ func (f *Fetcher) get(ctx context.Context, u, accept string, api bool) ([]byte, 
 		return nil, fmt.Errorf("larger than %d MiB", maxRemote>>20)
 	}
 	return b, nil
+}
+
+// IsFile reports whether a top-level file name looks like a changelog.
+func IsFile(name string) bool {
+	l := strings.ToLower(name)
+	stem := strings.TrimSuffix(strings.TrimSuffix(strings.TrimSuffix(l, ".md"), ".markdown"), ".txt")
+	switch stem {
+	case "changelog", "changes", "history", "releases", "release-notes", "release_notes":
+		return true
+	}
+	return false
 }
