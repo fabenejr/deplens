@@ -2,6 +2,12 @@
 
 All notable changes to deplens are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased
+
+### Added
+
+- Prebuilt binaries with the web UI for Linux (x64 and arm64), macOS (Apple silicon and Intel) and Windows (x64), with checksums and build provenance.
+
 ## 0.0.1
 
 First version. Not published as a release yet: build it from source.

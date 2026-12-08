@@ -1,0 +1,187 @@
+name: release
+
+# A tag vX.Y.Z (or vX.Y.Z-rc.1) builds every platform and creates a draft
+# release that a maintainer publishes. See docs/releasing.md.
+#
+# Pull requests that change this workflow or its scripts run the builds and
+# smoke tests without releasing anything.
+
+on:
+  push:
+    tags: ["v*"]
+  pull_request:
+    paths:
+      - .github/workflows/release.yml
+      - .github/scripts/**
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  prepare:
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      prerelease: ${{ steps.version.outputs.prerelease }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Version from the tag
+        id: version
+        run: |
+          if [ "$GITHUB_REF_TYPE" != tag ]; then
+            echo "version=0.0.0-dev" >>"$GITHUB_OUTPUT"
+            echo "prerelease=true" >>"$GITHUB_OUTPUT"
+            exit 0
+          fi
+          semver='^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?$'
+          if ! [[ $GITHUB_REF_NAME =~ $semver ]]; then
+            echo "::error::tag $GITHUB_REF_NAME is not vX.Y.Z or vX.Y.Z-suffix"
+            exit 1
+          fi
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "::error::tag $GITHUB_REF_NAME is not on main"
+            exit 1
+          fi
+          version=${GITHUB_REF_NAME#v}
+          # Fail before building if the changelog has nothing for this version.
+          bash .github/scripts/release-notes.sh "$version" >/dev/null
+          echo "version=$version" >>"$GITHUB_OUTPUT"
+          if [[ $version == *-* ]]; then prerelease=true; else prerelease=false; fi
+          echo "prerelease=$prerelease" >>"$GITHUB_OUTPUT"
+
+  # Built once, so every binary embeds the same files.
+  ui:
+    needs: prepare
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: make build-ui
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ui
+          path: internal/webui/dist
+          if-no-files-found: error
+          retention-days: 1
+
+  build:
+    name: build (${{ matrix.target }})
+    needs: [prepare, ui]
+    strategy:
+      fail-fast: false
+      matrix:
+        # Native runners: tree-sitter needs cgo (ADR-0011).
+        include:
+          - { target: linux_amd64, runner: ubuntu-24.04 }
+          - { target: linux_arm64, runner: ubuntu-24.04-arm }
+          - { target: darwin_arm64, runner: macos-15 }
+          - { target: darwin_amd64, runner: macos-15-intel }
+          - { target: windows_amd64, runner: windows-2025 }
+    runs-on: ${{ matrix.runner }}
+    defaults:
+      run:
+        shell: bash
+    env:
+      CGO_ENABLED: "1"
+      # Oldest macOS supported by the Go version in go.mod.
+      MACOSX_DEPLOYMENT_TARGET: "13.0"
+      TARGET: ${{ matrix.target }}
+      VERSION: ${{ needs.prepare.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ui
+          path: internal/webui/dist
+      - name: Build
+        run: |
+          tags=embedui
+          ldflags="-s -w -X github.com/fabenejr/deplens/internal/cli.Version=$VERSION"
+          # Static on Linux and Windows, so the binary does not depend on the
+          # runner's glibc or MinGW libraries.
+          case $TARGET in
+            linux_*) tags=$tags,netgo,osusergo; ldflags="$ldflags -linkmode external -extldflags -static" ;;
+            windows_*) ldflags="$ldflags -linkmode external -extldflags -static" ;;
+          esac
+          go build -trimpath -tags "$tags" -ldflags "$ldflags" -o "dist/deplens_$TARGET/" ./cmd/deplens
+      - name: Archive
+        run: |
+          cp LICENSE README.md CHANGELOG.md "dist/deplens_$TARGET/"
+          cd dist
+          case $TARGET in
+            windows_*) 7z a "deplens_$TARGET.zip" "deplens_$TARGET" ;;
+            *) tar -czf "deplens_$TARGET.tar.gz" "deplens_$TARGET" ;;
+          esac
+      - name: Smoke test the archived binary
+        run: |
+          mkdir "$RUNNER_TEMP/smoke"
+          case $TARGET in
+            windows_*) 7z x "dist/deplens_$TARGET.zip" -o"$(cygpath -w "$RUNNER_TEMP/smoke")"; exe=.exe ;;
+            *) tar -xzf "dist/deplens_$TARGET.tar.gz" -C "$RUNNER_TEMP/smoke"; exe= ;;
+          esac
+          bash .github/scripts/release-smoke.sh "$RUNNER_TEMP/smoke/deplens_$TARGET/deplens$exe" "$VERSION"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: archive-${{ matrix.target }}
+          path: |
+            dist/*.tar.gz
+            dist/*.zip
+          if-no-files-found: error
+          retention-days: 1
+
+  release:
+    needs: [prepare, build]
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write # create the draft release
+      id-token: write # sign the provenance attestation
+      attestations: write
+    env:
+      VERSION: ${{ needs.prepare.outputs.version }}
+      PRERELEASE: ${{ needs.prepare.outputs.prerelease }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: archive-*
+          merge-multiple: true
+          path: dist
+      - name: Checksums and release notes
+        run: |
+          (cd dist && sha256sum deplens_* >checksums.txt && cat checksums.txt)
+          bash .github/scripts/release-notes.sh "$VERSION" >notes.md
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-checksums: dist/checksums.txt
+      - name: Create the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            echo "::error::a release for $GITHUB_REF_NAME already exists; delete the draft and re-run this job"
+            exit 1
+          fi
+          flags=(--draft --verify-tag --title "$GITHUB_REF_NAME" --notes-file notes.md)
+          if [ "$PRERELEASE" = true ]; then flags+=(--prerelease); fi
+          gh release create "$GITHUB_REF_NAME" "${flags[@]}" dist/*
