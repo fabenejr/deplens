@@ -142,6 +142,27 @@ export interface SearchHit {
   direct: boolean; // a direct dependency of some workspace
 }
 /**
+ * InstalledPackage is returned in a list by GET /api/packages: one
+ * name@version of the lockfile, for the map of everything installed.
+ */
+export interface InstalledPackage {
+  name: string;
+  version: string;
+  /**
+   * Direct is true when some workspace declares this version.
+   */
+  direct: boolean;
+  /**
+   * Problems names the findings that involve this package.
+   */
+  problems: ('drift' | 'duplicate' | 'peer' | 'deprecated' | 'undeclared')[];
+  /**
+   * Workspaces are the indexes, into Overview.Workspaces, of the
+   * workspaces that end up installing it.
+   */
+  workspaces: number /* int */[];
+}
+/**
  * Chain is a path from a workspace down to the focused package.
  */
 export interface Chain {

@@ -38,17 +38,17 @@ const nodeTypes = { dep: DepNodeView }
  * dependencies. Only chains whose every hop has an enabled kind are drawn.
  */
 export function ChainGraph({ detail, enabled }: { detail: PackageDetail; enabled: Set<Kind> }) {
-  const { nodes, edges, hidden } = useMemo(() => build(detail, enabled), [detail, enabled])
+  const { nodes, edges, hidden, height } = useMemo(() => build(detail, enabled), [detail, enabled])
   if (nodes.length === 0) {
     return <p className="graph-empty">No chain uses only the selected dependency types. Turn more types on above.</p>
   }
   return (
-    <div className="graph" aria-label={`Dependency chains for ${detail.name}`}>
+    <div className="graph" style={{ height }} aria-label={`Dependency chains for ${detail.name}`}>
       <ReactFlow
         nodes={nodes}
         edges={edges}
         nodeTypes={nodeTypes}
-        forceColorMode="light"
+        forceColorMode={window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'}
         nodesDraggable={false}
         nodesConnectable={false}
         elementsSelectable={false}
@@ -138,5 +138,7 @@ function build(detail: PackageDetail, enabled: Set<Kind>) {
       data: { label: ref.label, role, name: ref.name, version: ref.version },
     }
   })
-  return { nodes, edges: [...edgeMap.values()], hidden }
+  // Only as tall as the chains need, within reason: pan for the rest.
+  const height = Math.min(560, Math.max(240, (g.graph().height ?? 0) + 96))
+  return { nodes, edges: [...edgeMap.values()], hidden, height }
 }

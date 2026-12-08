@@ -30,6 +30,9 @@ export function Focus({ name, version }: { name: string; version?: string }) {
     <article className="focus">
       <header className="focus-head">
         <h1 className="pkg-title">{d.name}</h1>
+        <p className="origin">
+          <Origin detail={d} />
+        </p>
         <nav className="versions" aria-label="Installed versions">
           {d.versions.length > 1 && (
             <Link to={{ view: 'package', name: d.name }} className={version ? '' : 'current'}>
@@ -41,9 +44,7 @@ export function Focus({ name, version }: { name: string; version?: string }) {
               {v}
             </Link>
           ))}
-          {d.instances.length > d.versions.length && !version && (
-            <span className="muted">{d.instances.length} copies, resolved with different peers</span>
-          )}
+          {d.instances.length > d.versions.length && !version && <span className="muted">{d.instances.length} copies, resolved with different peers</span>}
         </nav>
         {d.deprecated && (
           <p className="deprecation" role="note">
@@ -72,6 +73,38 @@ export function Focus({ name, version }: { name: string; version?: string }) {
       </div>
     </article>
   )
+}
+
+/** One sentence answering "did I ask for this?". */
+function Origin({ detail: d }: { detail: PackageDetail }) {
+  const declaring = new Set<string>()
+  const through = new Set<string>()
+  for (const e of d.dependents) {
+    const n = d.nodes[e.from]
+    if (n) (n.kind === 'workspace' ? declaring : through).add(n.kind === 'workspace' ? n.label : n.name)
+  }
+  const list = (set: Set<string>) => {
+    const items = [...set].sort()
+    const head = items.slice(0, 3)
+    if (items.length > 3) return `${head.join(', ')} and ${items.length - 3} more`
+    return head.length > 1 ? `${head.slice(0, -1).join(', ')} and ${head[head.length - 1]}` : (head[0] ?? '')
+  }
+  if (declaring.size > 0) {
+    return (
+      <>
+        You declare it in <strong>{list(declaring)}</strong>
+        {through.size > 0 ? `, and ${list(through)} ${through.size === 1 ? 'uses' : 'use'} it too.` : '.'}
+      </>
+    )
+  }
+  if (through.size > 0) {
+    return (
+      <>
+        You did not declare it. It came with <strong>{list(through)}</strong>.
+      </>
+    )
+  }
+  return <>Nothing depends on it.</>
 }
 
 function Relations({ title, empty, edges, side, nodes }: { title: string; empty: string; edges: EdgeRef[]; side: 'from' | 'to'; nodes: Record<string, NodeRef> }) {

@@ -60,12 +60,14 @@ export function Search() {
   const showList = open && hits.length > 0
   return (
     <div className="search">
-      <label htmlFor={`${listId}-input`}>Find a package</label>
+      <label htmlFor={`${listId}-input`} className="visually-hidden">
+        Find a package
+      </label>
       <input
         id={`${listId}-input`}
         ref={input}
         type="search"
-        placeholder="react, @types/node…   ( / )"
+        placeholder="Find a package, like react"
         value={q}
         autoComplete="off"
         spellCheck={false}
@@ -81,6 +83,7 @@ export function Search() {
         onBlur={() => setTimeout(() => setOpen(false), 120)}
         onKeyDown={onKeyDown}
       />
+      <kbd aria-hidden="true">/</kbd>
       {showList && (
         <ul id={listId} role="listbox" className="search-results">
           {hits.map((h, i) => (
