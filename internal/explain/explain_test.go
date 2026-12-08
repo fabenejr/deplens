@@ -15,6 +15,7 @@ import (
 	"testing"
 
 	"github.com/fabenejr/deplens/internal/ai"
+	"github.com/fabenejr/deplens/internal/apidiff"
 	"github.com/fabenejr/deplens/internal/cache"
 	"github.com/fabenejr/deplens/internal/changelog"
 	"github.com/fabenejr/deplens/internal/registry"
@@ -73,7 +74,7 @@ func fakeSources(t *testing.T) Sources {
 	}))
 	t.Cleanup(srv.Close)
 	c := cache.New(t.TempDir())
-	return Sources{Registry: registry.New(srv.URL, c), Changelog: changelog.NewFetcher("", c), Cache: c}
+	return Sources{Registry: registry.New(srv.URL, c), Changelog: changelog.NewFetcher("", c), Cache: c, API: apidiff.Extract}
 }
 
 func TestGatherAndPayload(t *testing.T) {
@@ -173,13 +174,5 @@ func TestRunChecksCitations(t *testing.T) {
 	e.Used = []string{"keep"} // a different payload: no cache hit
 	if _, err := Run(context.Background(), p, e, src.Cache); !errors.Is(err, ErrBadAnswer) {
 		t.Errorf("bad answer: %v", err)
-	}
-}
-
-func TestExact(t *testing.T) {
-	for in, want := range map[string]string{"1.2.3": "1.2.3", "1.2.3(react@18.0.0)": "1.2.3", "1.2.3_peer": "1.2.3", "2.0.0-rc.1": "2.0.0-rc.1", "link:../x": ""} {
-		if got := Exact(in); got != want {
-			t.Errorf("Exact(%q) = %q", in, got)
-		}
 	}
 }

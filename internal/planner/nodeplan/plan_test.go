@@ -1,4 +1,4 @@
-package planner
+package nodeplan
 
 import (
 	"context"
@@ -7,7 +7,11 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/fabenejr/deplens/internal/lockfile/npm"
+	"github.com/fabenejr/deplens/internal/lockfile/pnpm"
+	"github.com/fabenejr/deplens/internal/planner"
 	"github.com/fabenejr/deplens/internal/scanner"
+	"github.com/fabenejr/deplens/internal/scanner/javascript"
 )
 
 // fakeRunner rewrites the copied lockfile instead of running the package
@@ -21,9 +25,9 @@ func (f fakeRunner) Run(_ context.Context, dir, manager string) error {
 	if f.err != nil {
 		return f.err
 	}
-	p := filepath.Join(dir, pnpmLockFile)
+	p := filepath.Join(dir, pnpm.FileName)
 	if manager == "npm" {
-		p = filepath.Join(dir, npmLockFile)
+		p = filepath.Join(dir, npm.FileName)
 	}
 	b, err := os.ReadFile(p)
 	if err != nil {
@@ -42,7 +46,7 @@ const (
 
 func scanFixture(t *testing.T) []scanner.FileResult {
 	t.Helper()
-	files, err := scanner.ScanDir(pnpmFixture, scanner.Options{})
+	files, err := javascript.ScanDir(pnpmFixture, javascript.Options{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -52,7 +56,7 @@ func scanFixture(t *testing.T) []scanner.FileResult {
 func TestBuildAlign(t *testing.T) {
 	_, g := fixture(t, pnpmFixture)
 	r := fakeRunner{replace: []string{webZod, apiZod, oldZodPkg, "", oldZodSnp, ""}}
-	p, err := Build(context.Background(), pnpmFixture, g, Op{Kind: OpAlign, Package: "zod"}, Options{Runner: r, Files: scanFixture(t)})
+	p, err := planner.Build(context.Background(), pnpmFixture, g, planner.Op{Kind: planner.OpAlign, Package: "zod"}, planner.Options{Backend: Backend{}, Runner: r, Files: scanFixture(t)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -68,7 +72,7 @@ func TestBuildAlign(t *testing.T) {
 	if len(p.Direct) != 1 || p.Direct[0].BeforeVersion != "3.23.8" || p.Direct[0].AfterVersion != "3.24.1" {
 		t.Errorf("direct = %+v", p.Direct)
 	}
-	if !hasZodProblem(p.Fixed, ProblemDrift) || !hasZodProblem(p.Fixed, ProblemDuplicate) {
+	if !hasZodProblem(p.Fixed, planner.ProblemDrift) || !hasZodProblem(p.Fixed, planner.ProblemDuplicate) {
 		t.Errorf("fixed = %+v", p.Fixed)
 	}
 	if len(p.Introduced) != 0 {
@@ -82,9 +86,6 @@ func TestBuildAlign(t *testing.T) {
 			t.Errorf("code impact = %+v", c)
 		}
 	}
-	if p.hash == "" || string(p.writes["apps/web/package.json"]) == "" || p.writes[pnpmLockFile] == nil {
-		t.Error("plan must keep what apply writes")
-	}
 }
 
 func TestBuildRemoveBreaksImports(t *testing.T) {
@@ -92,14 +93,14 @@ func TestBuildRemoveBreaksImports(t *testing.T) {
 	r := fakeRunner{replace: []string{webZod, "", apiZod, "", oldZodPkg, "", oldZodSnp, "",
 		"  zod@3.24.1:\n    resolution: {integrity: sha512-muH7gBL9sI1nciMZV67X5fTKKBLtwpZ5VBp1vsOQzj1MhrBZ4wlVCm3gedKZWLp0Oyel8sIGfeiz54Su+OVT+A==}\n", "",
 		"  zod@3.24.1: {}\n", ""}}
-	p, err := Build(context.Background(), pnpmFixture, g, Op{Kind: OpRemove, Package: "zod"}, Options{Runner: r, Files: scanFixture(t)})
+	p, err := planner.Build(context.Background(), pnpmFixture, g, planner.Op{Kind: planner.OpRemove, Package: "zod"}, planner.Options{Backend: Backend{}, Runner: r, Files: scanFixture(t)})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(p.Versions) != 1 || len(p.Versions[0].After) != 0 {
 		t.Errorf("versions = %+v", p.Versions)
 	}
-	if !hasZodProblem(p.Introduced, ProblemUndeclared) {
+	if !hasZodProblem(p.Introduced, planner.ProblemUndeclared) {
 		t.Errorf("introduced = %+v", p.Introduced)
 	}
 	broken := 0
@@ -121,7 +122,7 @@ func TestBuildLatest(t *testing.T) {
 		}
 		return "3.25.0", nil
 	}
-	p, err := Build(context.Background(), pnpmFixture, g, Op{Kind: OpUpdate, Package: "zod"}, Options{Runner: fakeRunner{}, Latest: latest})
+	p, err := planner.Build(context.Background(), pnpmFixture, g, planner.Op{Kind: planner.OpUpdate, Package: "zod"}, planner.Options{Backend: Backend{}, Runner: fakeRunner{}, Latest: latest})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -132,7 +133,7 @@ func TestBuildLatest(t *testing.T) {
 
 func TestBuildRunnerError(t *testing.T) {
 	_, g := fixture(t, pnpmFixture)
-	_, err := Build(context.Background(), pnpmFixture, g, Op{Kind: OpUpdate, Package: "zod", Spec: "9"}, Options{Runner: fakeRunner{err: os.ErrPermission}})
+	_, err := planner.Build(context.Background(), pnpmFixture, g, planner.Op{Kind: planner.OpUpdate, Package: "zod", Spec: "9"}, planner.Options{Backend: Backend{}, Runner: fakeRunner{err: os.ErrPermission}})
 	if err == nil {
 		t.Fatal("runner errors must fail the plan")
 	}
@@ -146,41 +147,22 @@ func TestBuildNetwork(t *testing.T) {
 	for _, dir := range []string{pnpmFixture, npmFixture} {
 		t.Run(filepath.Base(filepath.Dir(filepath.Dir(dir))), func(t *testing.T) {
 			_, g := fixture(t, dir)
-			p, err := Build(context.Background(), dir, g, Op{Kind: OpAlign, Package: "zod"}, Options{})
+			p, err := planner.Build(context.Background(), dir, g, planner.Op{Kind: planner.OpAlign, Package: "zod"}, planner.Options{Backend: Backend{}})
 			if err != nil {
 				t.Fatal(err)
 			}
-			if !hasZodProblem(p.Fixed, ProblemDrift) || len(p.Files) != 2 {
+			if !hasZodProblem(p.Fixed, planner.ProblemDrift) || len(p.Files) != 2 {
 				t.Errorf("files = %+v, fixed = %+v", p.Files, p.Fixed)
 			}
 		})
 	}
 }
 
-func hasZodProblem(ps []Problem, kind string) bool {
+func hasZodProblem(ps []planner.Problem, kind string) bool {
 	for _, p := range ps {
 		if p.Kind == kind && p.Subject == "zod" {
 			return true
 		}
 	}
 	return false
-}
-
-func TestLineDiff(t *testing.T) {
-	d := lineDiff("a\nb\nc\nd\ne\nf\ng\nh\ni\n", "a\nb\nc\nd\nE\nf\ng\nh\ni\n")
-	var ops []string
-	for _, l := range d {
-		ops = append(ops, l.Op+l.Text)
-	}
-	want := "~1 unchanged line,=b,=c,=d,-e,+E,=f,=g,=h,~1 unchanged line"
-	if got := strings.Join(ops, ","); got != want {
-		t.Errorf("diff = %s", got)
-	}
-	if d := lineDiff("x\n", "x\n"); len(d) != 0 {
-		t.Errorf("equal texts: %+v", d)
-	}
-	add, rem := countChanges(lineDiff("a\nb\n", "b\nc\n"))
-	if add != 1 || rem != 1 {
-		t.Errorf("+%d -%d", add, rem)
-	}
 }

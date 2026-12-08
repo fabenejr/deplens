@@ -14,6 +14,7 @@ import (
 	"testing"
 
 	"github.com/fabenejr/deplens/internal/ai"
+	"github.com/fabenejr/deplens/internal/apidiff"
 	"github.com/fabenejr/deplens/internal/cache"
 	"github.com/fabenejr/deplens/internal/explain"
 	"github.com/fabenejr/deplens/internal/planner"
@@ -75,7 +76,7 @@ func explainServer(t *testing.T, provider ai.Provider) (*Server, string) {
 	t.Helper()
 	s, _ := planServer(t, fixture)
 	s.plans.cfg.Explain = &ExplainConfig{
-		Sources: explain.Sources{Registry: fakeRegistry(t), Cache: cache.New(t.TempDir())},
+		Sources: explain.Sources{Registry: fakeRegistry(t), Cache: cache.New(t.TempDir()), API: apidiff.Extract},
 	}
 	s.SetProvider(provider)
 	p := &planner.Plan{

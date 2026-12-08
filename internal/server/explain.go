@@ -9,9 +9,8 @@ import (
 	"time"
 
 	"github.com/fabenejr/deplens/internal/explain"
-	"github.com/fabenejr/deplens/internal/graph"
+	"github.com/fabenejr/deplens/internal/model"
 	"github.com/fabenejr/deplens/internal/planner"
-	"github.com/fabenejr/deplens/internal/registry"
 )
 
 // ExplainConfig enables explaining the packages of a plan (ADR-0017). Who
@@ -30,10 +29,10 @@ type explained struct {
 }
 
 // explainTargets lists the packages of a plan whose installed version moves.
-func explainTargets(p *planner.Plan) []ExplainTarget {
+func explainTargets(p *planner.Plan, g *model.Graph) []ExplainTarget {
 	out := []ExplainTarget{}
 	for _, v := range p.Versions {
-		from, to := lowest(v.Before), highest(v.After)
+		from, to := lowest(g, v.Before), highest(g, v.After)
 		if from == "" || to == "" || from == to {
 			continue
 		}
@@ -46,20 +45,20 @@ func explainTargets(p *planner.Plan) []ExplainTarget {
 	return out
 }
 
-func lowest(vs []string) string {
+func lowest(g *model.Graph, vs []string) string {
 	out := ""
 	for _, v := range vs {
-		if v = explain.Exact(v); v != "" && (out == "" || graph.CompareVersions(v, out) < 0) {
+		if v = g.Release(v); v != "" && (out == "" || g.CompareVersions(v, out) < 0) {
 			out = v
 		}
 	}
 	return out
 }
 
-func highest(vs []string) string {
+func highest(g *model.Graph, vs []string) string {
 	out := ""
 	for _, v := range vs {
-		if v = explain.Exact(v); v != "" && (out == "" || graph.CompareVersions(v, out) > 0) {
+		if v = g.Release(v); v != "" && (out == "" || g.CompareVersions(v, out) > 0) {
 			out = v
 		}
 	}
@@ -214,9 +213,9 @@ func (s *Server) explainAI(w http.ResponseWriter, r *http.Request) {
 func writeExplainError(w http.ResponseWriter, err error) {
 	status := http.StatusBadGateway // the registry, GitHub or the model failed
 	switch {
-	case errors.Is(err, registry.ErrInvalid), errors.Is(err, explain.ErrSameVersion):
+	case errors.Is(err, model.ErrInvalidPackage), errors.Is(err, explain.ErrSameVersion):
 		status = http.StatusBadRequest
-	case errors.Is(err, registry.ErrNotFound):
+	case errors.Is(err, model.ErrNotPublished):
 		status = http.StatusNotFound
 	case errors.Is(err, context.Canceled):
 		status = 499 // client closed the request

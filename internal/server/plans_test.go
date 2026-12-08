@@ -12,9 +12,10 @@ import (
 	"testing"
 	"testing/fstest"
 
+	"github.com/fabenejr/deplens/internal/ecosystem/node"
 	"github.com/fabenejr/deplens/internal/lockfile/pnpm"
 	"github.com/fabenejr/deplens/internal/model"
-	"github.com/fabenejr/deplens/internal/scanner"
+	"github.com/fabenejr/deplens/internal/scanner/javascript"
 )
 
 // noopRunner leaves the copied lockfile as it is.
@@ -30,11 +31,11 @@ func planServer(t *testing.T, root string) (*Server, *int) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	files, err := scanner.ScanDir(root, scanner.Options{})
+	files, err := javascript.ScanDir(root, javascript.Options{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	s, err := New(g, nil, root, fstest.MapFS{"index.html": {Data: []byte("ui")}})
+	s, err := New(node.Ecosystem{}, g, nil, root, fstest.MapFS{"index.html": {Data: []byte("ui")}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -134,7 +135,7 @@ func TestCreatePlanErrors(t *testing.T) {
 			t.Errorf("%s: status %d, want %d: %s", body, rec.Code, want, rec.Body)
 		}
 	}
-	off, err := New(s.cur().graph, nil, fixture, fstest.MapFS{})
+	off, err := New(node.Ecosystem{}, s.cur().graph, nil, fixture, fstest.MapFS{})
 	if err != nil {
 		t.Fatal(err)
 	}

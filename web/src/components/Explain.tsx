@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { apiPost, asApiError, type ApiError } from '../api/client'
 import type { AIItem, AIReport, APIChange, Excerpt, ExplainTarget, Explanation, Plan } from '../api/types'
+import { useEcosystem } from '../ecosystem'
 import { Link } from './Link'
 import { ErrorNote } from './Status'
 
@@ -89,11 +90,13 @@ export function ExplainSection({ plan }: { plan: Plan }) {
 }
 
 function Start({ target, onStart }: { target: ExplainTarget; onStart: () => void }) {
+  const { apiDiff } = useEcosystem().capabilities
   return (
     <div className="explain-start">
       <p>
-        Compare the type declarations of both versions with what your code imports, and collect the changelog entries in
-        between.
+        {apiDiff
+          ? 'Compare the type declarations of both versions with what your code imports, and collect the changelog entries in between.'
+          : 'Collect the changelog entries between both versions.'}
       </p>
       <p className="muted">
         deplens downloads both versions from the registry and reads release notes on GitHub. Nothing is sent to an AI
@@ -107,46 +110,49 @@ function Start({ target, onStart }: { target: ExplainTarget; onStart: () => void
 }
 
 function Evidence({ planID, x }: { planID: string; x: Explanation }) {
+  const { apiDiff } = useEcosystem().capabilities
   const e = x.evidence
   return (
     <>
       <Summary planID={planID} x={x} />
 
-      <div className="evidence">
-        <h3>Type declarations</h3>
-        <p className="muted">
-          {!e.scanned
-            ? 'The code was not scanned, so every change is listed.'
-            : e.api.allSymbols
-              ? 'Your code imports the whole module, so every change is listed.'
-              : e.used.length === 0
-                ? 'Your code imports no named symbol from it.'
-                : `Filtered to what your code imports: ${e.used.join(', ')}, and the types they mention.`}
-        </p>
-        {e.api.unsupported ? (
-          <p className="muted">Not compared: {e.api.unsupported}.</p>
-        ) : e.api.changes.length === 0 ? (
-          <p>
-            Nothing you use changed.{' '}
-            <span className="muted">
-              Whole API: {e.api.removed} removed, {e.api.changed} changed, {e.api.added} added.
-            </span>
+      {apiDiff && (
+        <div className="evidence">
+          <h3>Type declarations</h3>
+          <p className="muted">
+            {!e.scanned
+              ? 'The code was not scanned, so every change is listed.'
+              : e.api.allSymbols
+                ? 'Your code imports the whole module, so every change is listed.'
+                : e.used.length === 0
+                  ? 'Your code imports no named symbol from it.'
+                  : `Filtered to what your code imports: ${e.used.join(', ')}, and the types they mention.`}
           </p>
-        ) : (
-          <>
-            <ul className="api-changes">
-              {e.api.changes.map((c) => (
-                <ApiChangeRow key={c.id} c={c} />
-              ))}
-            </ul>
-            <p className="muted">
-              {e.api.omitted > 0 && `${e.api.omitted} more not shown. `}
-              Whole API: {e.api.removed} removed, {e.api.changed} changed, {e.api.added} added.
+          {e.api.unsupported ? (
+            <p className="muted">Not compared: {e.api.unsupported}.</p>
+          ) : e.api.changes.length === 0 ? (
+            <p>
+              Nothing you use changed.{' '}
+              <span className="muted">
+                Whole API: {e.api.removed} removed, {e.api.changed} changed, {e.api.added} added.
+              </span>
             </p>
-          </>
-        )}
-        {e.api.partial && <p className="muted">Some re-exports could not be followed, so this list may be incomplete.</p>}
-      </div>
+          ) : (
+            <>
+              <ul className="api-changes">
+                {e.api.changes.map((c) => (
+                  <ApiChangeRow key={c.id} c={c} />
+                ))}
+              </ul>
+              <p className="muted">
+                {e.api.omitted > 0 && `${e.api.omitted} more not shown. `}
+                Whole API: {e.api.removed} removed, {e.api.changed} changed, {e.api.added} added.
+              </p>
+            </>
+          )}
+          {e.api.partial && <p className="muted">Some re-exports could not be followed, so this list may be incomplete.</p>}
+        </div>
+      )}
 
       <div className="evidence">
         <h3>Changelog</h3>
@@ -226,6 +232,7 @@ function shortURL(u: string) {
 type Ask = { status: 'idle' } | { status: 'sending' } | { status: 'error'; error: ApiError } | { status: 'done'; report: AIReport }
 
 function Summary({ planID, x }: { planID: string; x: Explanation }) {
+  const { apiDiff } = useEcosystem().capabilities
   const [ask, setAsk] = useState<Ask>(x.report ? { status: 'done', report: x.report } : { status: 'idle' })
   if (!x.provider) {
     return (
@@ -257,7 +264,7 @@ function Summary({ planID, x }: { planID: string; x: Explanation }) {
     <div className="explain-ai">
       <p>
         Ask {provider.model} to summarize this evidence. deplens sends {chars.toLocaleString()} characters to {provider.name}
-        : the package name, both versions, the symbols you import, the declaration changes and the changelog entries below.
+        : the package name, both versions, the symbols you import, {apiDiff && 'the declaration changes '}and the changelog entries below.
         No file paths or source code.
       </p>
       {provider.name === 'chatgpt' && (

@@ -22,6 +22,7 @@ const planUsage = `usage:
 
 flags:
   -dir string        repository root (default ".")
+  -ecosystem id      read this ecosystem instead of the detected one
   -workspace list    only these workspace paths, comma-separated (e.g. apps/web)
   -apply             write the plan on a new git branch and commit it
   -no-code           skip the code impact (no source scan)
@@ -52,6 +53,7 @@ func runPlan(args []string, stdout, stderr io.Writer) int {
 	fs.SetOutput(stderr)
 	fs.Usage = func() { fmt.Fprint(stderr, planUsage) }
 	dir := fs.String("dir", ".", "repository root")
+	ecoID := ecosystemFlag(fs)
 	var workspaces stringList
 	fs.Var(&workspaces, "workspace", "only these workspace paths")
 	apply := fs.Bool("apply", false, "write the plan on a new git branch")
@@ -66,18 +68,26 @@ func runPlan(args []string, stdout, stderr io.Writer) int {
 		return exitUsage
 	}
 	op.Workspaces = workspaces
-	if err := validateOpShape(op); err != nil {
+	eco, ok := selectEcosystem(*dir, *ecoID, stderr)
+	if !ok {
+		return exitUsage
+	}
+	backend := eco.Planner()
+	if backend == nil {
+		return unavailable(stderr, eco, "plan")
+	}
+	if err := validateOpShape(op, backend.ValidName); err != nil {
 		fmt.Fprintf(stderr, "deplens: %v\n", err)
 		return exitUsage
 	}
 
-	g, ok := loadGraph(*dir, stderr)
+	g, ok := loadGraph(eco, *dir, stderr)
 	if !ok {
 		return exitProblems
 	}
 	var files []scanner.FileResult
-	if !*noCode {
-		files = scanFiles(*dir, stderr)
+	if !*noCode && eco.Code() != nil {
+		files = scanFiles(eco.Code(), *dir, stderr)
 		if files == nil {
 			files = []scanner.FileResult{}
 		}
@@ -87,7 +97,7 @@ func runPlan(args []string, stdout, stderr io.Writer) int {
 	if !*asJSON {
 		fmt.Fprintf(stdout, "Resolving with %s in a temporary copy...\n", g.Manager)
 	}
-	p, err := planner.Build(ctx, *dir, g, op, planner.Options{Files: files})
+	p, err := planner.Build(ctx, *dir, g, op, planner.Options{Backend: backend, Files: files})
 	if err != nil {
 		fmt.Fprintf(stderr, "deplens: %v\n", err)
 		return exitProblems
@@ -114,7 +124,7 @@ func runPlan(args []string, stdout, stderr io.Writer) int {
 	}
 	printPlan(stdout, p)
 	if a := res.Applied; a != nil {
-		fmt.Fprintf(stdout, "\nCommitted %s on branch %s (from %s).\nRun `%s` to update node_modules, then test.\n", a.Commit, a.Branch, a.Base, a.Next)
+		fmt.Fprintf(stdout, "\nCommitted %s on branch %s (from %s).\nRun `%s` to update %s, then test.\n", a.Commit, a.Branch, a.Base, a.Next, backend.Install(g.Manager).Updates)
 	} else {
 		fmt.Fprintln(stdout, "\nNothing was written. Run again with -apply to commit this on a new branch.")
 	}
@@ -156,12 +166,12 @@ func parseOp(args []string) (planner.Op, bool) {
 
 // validateOpShape checks the op before any work; a missing range for update
 // or replace is filled in later from the registry.
-func validateOpShape(op planner.Op) error {
+func validateOpShape(op planner.Op, validName func(string) bool) error {
 	probe := op
 	if probe.Spec == "" && (op.Kind == planner.OpUpdate || op.Kind == planner.OpReplace) {
 		probe.Spec = "latest"
 	}
-	return probe.Validate()
+	return probe.Validate(validName)
 }
 
 func printPlan(w io.Writer, p *planner.Plan) {

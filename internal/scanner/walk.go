@@ -1,3 +1,5 @@
+// Package scanner walks a repository and reads the imports of its source
+// files with the parser of one language, such as scanner/javascript.
 package scanner
 
 import (
@@ -8,7 +10,12 @@ import (
 	"runtime"
 	"sort"
 	"sync"
+
+	"github.com/fabenejr/deplens/internal/model"
 )
+
+// Import is one reference from a source file to a module.
+type Import = model.Import
 
 // FileResult holds the imports found in one file.
 type FileResult struct {
@@ -17,33 +24,45 @@ type FileResult struct {
 	Imports []Import `json:"imports"`
 }
 
-// skipDirs are never descended into, even when no .gitignore excludes them.
-var skipDirs = map[string]bool{
-	"node_modules": true, ".git": true, "dist": true, "build": true,
-	"coverage": true, ".next": true, ".turbo": true, ".cache": true, "out": true,
+// Parser reads the imports of one file at a time. It is used by a single
+// goroutine.
+type Parser interface {
+	// Parse reads the imports of the file at path (relative to the root).
+	Parse(path string, src []byte) ([]Import, error)
+	Close()
+}
+
+// Language is what Walk needs to know about one language.
+type Language struct {
+	// Accepts reports whether a file with this name is a source file.
+	Accepts func(name string) bool
+	// SkipDirs are folder names never descended into, besides ".git".
+	SkipDirs []string
+	// NewParser returns a parser; Walk closes it.
+	NewParser func() Parser
 }
 
 // maxFileSize guards against generated bundles; larger files are skipped.
 const maxFileSize = 2 << 20 // 2 MiB
 
-// Options configures ScanDir.
+// Options configures Walk.
 type Options struct {
 	// Workers is the number of parallel parsers; 0 means one per CPU.
 	Workers int
 }
 
-// ScanDir walks root and scans every supported source file in parallel, one
+// Walk walks root and scans every source file of lang in parallel, one
 // parser per worker. It skips dependency and build folders, nested git
 // checkouts and anything matched by .gitignore files. Files that fail to read
 // or parse are reported in the returned error (joined) but do not stop the
 // scan. Results are sorted by path and omit files without imports. Symlinks
 // are not followed.
-func ScanDir(dir string, opts Options) ([]FileResult, error) {
+func Walk(dir string, lang Language, opts Options) ([]FileResult, error) {
 	root, err := checkRoot(dir)
 	if err != nil {
 		return nil, err
 	}
-	files, errs := listSources(root)
+	files, errs := listSources(root, lang)
 
 	workers := opts.Workers
 	if workers <= 0 {
@@ -61,10 +80,10 @@ func ScanDir(dir string, opts Options) ([]FileResult, error) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			s := New()
-			defer s.Close()
+			p := lang.NewParser()
+			defer p.Close()
 			for rel := range jobs {
-				imports, err := s.scanFile(root, rel)
+				imports, err := scanFile(p, root, rel)
 				mu.Lock()
 				if err != nil {
 					errs = append(errs, err)
@@ -85,20 +104,12 @@ func ScanDir(dir string, opts Options) ([]FileResult, error) {
 	return results, errors.Join(errs...)
 }
 
-func (s *Scanner) scanFile(root, rel string) ([]Import, error) {
-	lang, err := LangFor(rel)
-	if err != nil {
-		return nil, nil
-	}
+func scanFile(p Parser, root, rel string) ([]Import, error) {
 	src, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(rel)))
 	if err != nil {
 		return nil, err
 	}
-	imports, err := s.Scan(lang, src)
-	if err != nil {
-		return nil, fmt.Errorf("%s: %w", rel, err)
-	}
-	return imports, nil
+	return p.Parse(rel, src)
 }
 
 // ErrNotDir is returned when the scan root is not a directory.
@@ -123,11 +134,15 @@ func checkRoot(dir string) (string, error) {
 
 // listSources returns the supported source files under root (relative,
 // forward slashes, sorted) that the scan should read.
-func listSources(root string) ([]string, []error) {
+func listSources(root string, lang Language) ([]string, []error) {
 	var (
 		files []string
 		errs  []error
 	)
+	skip := map[string]bool{".git": true}
+	for _, name := range lang.SkipDirs {
+		skip[name] = true
+	}
 	var walk func(abs, rel string, stack ignoreStack)
 	walk = func(abs, rel string, stack ignoreStack) {
 		if r := loadIgnore(abs, rel, rel == ""); r != nil {
@@ -147,12 +162,12 @@ func listSources(root string) ([]string, []error) {
 			childAbs := filepath.Join(abs, name)
 			switch {
 			case e.IsDir():
-				if skipDirs[name] || isNestedCheckout(childAbs) || stack.ignored(childRel, true) {
+				if skip[name] || isNestedCheckout(childAbs) || stack.ignored(childRel, true) {
 					continue
 				}
 				walk(childAbs, childRel, stack)
 			case e.Type().IsRegular():
-				if _, err := LangFor(name); err != nil || stack.ignored(childRel, false) {
+				if !lang.Accepts(name) || stack.ignored(childRel, false) {
 					continue
 				}
 				if info, err := e.Info(); err != nil {

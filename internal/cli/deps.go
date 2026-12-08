@@ -6,20 +6,16 @@ import (
 	"io"
 	"strings"
 
+	"github.com/fabenejr/deplens/internal/ecosystem"
 	"github.com/fabenejr/deplens/internal/graph"
-	"github.com/fabenejr/deplens/internal/lockfile"
-	"github.com/fabenejr/deplens/internal/lockfile/npm"
-	"github.com/fabenejr/deplens/internal/lockfile/pnpm"
 	"github.com/fabenejr/deplens/internal/model"
 )
-
-// adapters lists the supported lockfile formats, in detection order.
-var adapters = []lockfile.Adapter{pnpm.Adapter{}, npm.Adapter{}}
 
 // depFlags are shared by the commands that read the lockfile.
 type depFlags struct {
 	fs     *flag.FlagSet
 	dir    *string
+	eco    *string
 	asJSON *bool
 	check  *bool
 }
@@ -30,6 +26,7 @@ func newDepFlags(name string, stderr io.Writer, withCheck bool) depFlags {
 	f := depFlags{
 		fs:     fs,
 		dir:    fs.String("dir", ".", "repository root containing the lockfile"),
+		eco:    ecosystemFlag(fs),
 		asJSON: fs.Bool("json", false, "machine-readable output"),
 	}
 	if withCheck {
@@ -38,13 +35,18 @@ func newDepFlags(name string, stderr io.Writer, withCheck bool) depFlags {
 	return f
 }
 
-func loadGraph(dir string, stderr io.Writer) (*model.Graph, bool) {
-	g, err := lockfile.Load(dir, adapters...)
-	if err != nil {
-		fmt.Fprintf(stderr, "deplens: %v\n", err)
-		return nil, false
+// open picks the ecosystem and reads its lockfile. When it returns no graph,
+// it has reported why and code is the exit status.
+func (f depFlags) open(stderr io.Writer) (eco ecosystem.Ecosystem, g *model.Graph, code int) {
+	eco, ok := selectEcosystem(*f.dir, *f.eco, stderr)
+	if !ok {
+		return nil, nil, exitUsage
 	}
-	return g, true
+	g, ok = loadGraph(eco, *f.dir, stderr)
+	if !ok {
+		return eco, nil, exitProblems
+	}
+	return eco, g, exitOK
 }
 
 // finish renders a result and computes the exit code for -check.
@@ -73,11 +75,11 @@ func runWhy(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stderr, "usage: deplens why [flags] <package>[@version]")
 		return exitUsage
 	}
-	g, ok := loadGraph(*f.dir, stderr)
-	if !ok {
-		return exitProblems
+	_, g, code := f.open(stderr)
+	if g == nil {
+		return code
 	}
-	name, version := pnpm.SplitKey(f.fs.Arg(0)) // "react", "@scope/a@1.0.0"
+	name, version := splitSpec(f.fs.Arg(0)) // "react", "@scope/a@1.0.0"
 	res := graph.Why(g, name, graph.WhyOptions{MaxPaths: *maxPaths, Version: version})
 	if len(res.Targets) == 0 {
 		fmt.Fprintf(stderr, "deplens: %s is not installed\n", f.fs.Arg(0))
@@ -131,9 +133,9 @@ func runDrift(args []string, stdout, stderr io.Writer) int {
 	if code, ok := parseFlags(f.fs, args); !ok {
 		return code
 	}
-	g, ok := loadGraph(*f.dir, stderr)
-	if !ok {
-		return exitProblems
+	_, g, code := f.open(stderr)
+	if g == nil {
+		return code
 	}
 	items := graph.Drift(g)
 	return finish(f, stdout, stderr, items, len(items), func() {
@@ -156,9 +158,9 @@ func runDupes(args []string, stdout, stderr io.Writer) int {
 	if code, ok := parseFlags(f.fs, args); !ok {
 		return code
 	}
-	g, ok := loadGraph(*f.dir, stderr)
-	if !ok {
-		return exitProblems
+	eco, g, code := f.open(stderr)
+	if g == nil {
+		return code
 	}
 	items := graph.Duplicates(g)
 	return finish(f, stdout, stderr, items, len(items), func() {
@@ -176,7 +178,11 @@ func runDupes(args []string, stdout, stderr io.Writer) int {
 			}
 			fmt.Fprintf(stdout, "%-40s %s\n", it.Name, strings.Join(parts, ", "))
 		}
-		fmt.Fprintf(stdout, "\n%d duplicated package(s); ×N = peer-dependency instances. Use 'deplens why <pkg>' for chains.\n", len(items))
+		peers := ""
+		if eco.Capabilities(g.Manager).Peers {
+			peers = " ×N = peer-dependency instances."
+		}
+		fmt.Fprintf(stdout, "\n%d duplicated package(s);%s Use 'deplens why <pkg>' for chains.\n", len(items), peers)
 	})
 }
 
@@ -185,9 +191,12 @@ func runPeers(args []string, stdout, stderr io.Writer) int {
 	if code, ok := parseFlags(f.fs, args); !ok {
 		return code
 	}
-	g, ok := loadGraph(*f.dir, stderr)
-	if !ok {
-		return exitProblems
+	eco, g, code := f.open(stderr)
+	if g == nil {
+		return code
+	}
+	if !eco.Capabilities(g.Manager).Peers {
+		return unavailable(stderr, eco, "peers")
 	}
 	issues := graph.Peers(g)
 	return finish(f, stdout, stderr, issues, len(issues), func() {

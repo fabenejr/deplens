@@ -1,4 +1,4 @@
-package planner
+package nodeplan
 
 import (
 	"bytes"

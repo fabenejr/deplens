@@ -82,6 +82,8 @@ type Graph struct {
 	Manager string `json:"manager"`
 	// LockfileVersion is the format version as written in the lockfile.
 	LockfileVersion string `json:"lockfileVersion"`
+	// Versions orders and matches this ecosystem's versions; set by the adapter.
+	Versions Versions `json:"-"`
 
 	nodes map[string]*Node
 	edges []Edge

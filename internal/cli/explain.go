@@ -13,13 +13,10 @@ import (
 	"github.com/fabenejr/deplens/internal/ai"
 	"github.com/fabenejr/deplens/internal/apidiff"
 	"github.com/fabenejr/deplens/internal/cache"
-	"github.com/fabenejr/deplens/internal/changelog"
+	"github.com/fabenejr/deplens/internal/ecosystem"
 	"github.com/fabenejr/deplens/internal/explain"
-	"github.com/fabenejr/deplens/internal/graph"
-	"github.com/fabenejr/deplens/internal/lockfile"
 	"github.com/fabenejr/deplens/internal/model"
 	"github.com/fabenejr/deplens/internal/refs"
-	"github.com/fabenejr/deplens/internal/registry"
 )
 
 const explainUsage = `usage:
@@ -32,6 +29,7 @@ filtered to the symbols your code imports. With an AI provider configured
 
 flags:
   -dir string   repository root (default ".")
+  -ecosystem id read this ecosystem instead of the detected one
   -provider id  use this provider instead of the saved one (see deplens auth)
   -model name   use this model
   -no-ai        do not call the model, even with a key
@@ -56,6 +54,7 @@ func runExplain(args []string, stdout, stderr io.Writer) int {
 	fs.SetOutput(stderr)
 	fs.Usage = func() { fmt.Fprint(stderr, explainUsage) }
 	dir := fs.String("dir", ".", "repository root")
+	ecoID := ecosystemFlag(fs)
 	provider := fs.String("provider", "", "AI provider")
 	modelName := fs.String("model", "", "AI model")
 	noAI := fs.Bool("no-ai", false, "do not call the model")
@@ -69,8 +68,21 @@ func runExplain(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprint(stderr, explainUsage)
 		return exitUsage
 	}
+	root, err := filepath.Abs(*dir)
+	if err != nil {
+		root = *dir
+	}
+	eco, ok := selectEcosystem(root, *ecoID, stderr)
+	if !ok {
+		return exitUsage
+	}
+	c := cache.Default()
+	src := eco.Sources(root, c, os.Getenv("GITHUB_TOKEN"))
+	if src == nil {
+		return unavailable(stderr, eco, "explain")
+	}
 	req := explain.Request{Package: fs.Arg(0), To: "latest"}
-	if !registry.ValidName(req.Package) {
+	if !eco.ValidName(req.Package) {
 		fmt.Fprintf(stderr, "deplens: %q is not a valid package name\n", req.Package)
 		return exitUsage
 	}
@@ -79,19 +91,15 @@ func runExplain(args []string, stdout, stderr io.Writer) int {
 		req.To = fs.Arg(1)
 	case 3:
 		req.From, req.To = fs.Arg(1), fs.Arg(2)
-		if explain.Exact(req.From) != req.From {
+		if src.Versions.Release(req.From) != req.From {
 			fmt.Fprintf(stderr, "deplens: %q is not an exact version\n", req.From)
 			return exitUsage
 		}
 	}
 
-	root, err := filepath.Abs(*dir)
-	if err != nil {
-		root = *dir
-	}
 	// The repository gives the installed version and the imported symbols;
 	// explaining two explicit versions works outside one too.
-	g, gerr := loadGraphQuiet(root)
+	g, gerr := eco.Load(root)
 	if fs.NArg() < 3 {
 		if gerr != nil {
 			fmt.Fprintf(stderr, "deplens: %v\n(give both versions to explain a package outside a repository)\n", gerr)
@@ -103,19 +111,13 @@ func runExplain(args []string, stdout, stderr io.Writer) int {
 			return exitProblems
 		}
 	}
-	if g != nil && !*noCode {
-		req.Used = usedSymbols(g, root, req.Package, stderr)
+	if g != nil && !*noCode && eco.Code() != nil {
+		req.Used = usedSymbols(eco.Code(), g, root, req.Package, stderr)
 	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
-	c := cache.Default()
-	src := explain.Sources{
-		Registry:  registry.FromNpmrc(root, c),
-		Changelog: changelog.NewFetcher(os.Getenv("GITHUB_TOKEN"), c),
-		Cache:     c,
-	}
-	e, err := explain.Gather(ctx, src, req)
+	e, err := explain.Gather(ctx, *src, req)
 	if err != nil {
 		fmt.Fprintf(stderr, "deplens: %v\n", err)
 		return exitProblems
@@ -128,7 +130,7 @@ func runExplain(args []string, stdout, stderr io.Writer) int {
 		if *asJSON {
 			return jsonOut(stdout, stderr, res)
 		}
-		printEvidence(stdout, e)
+		printEvidence(stdout, e, src.API != nil)
 		fmt.Fprintf(stdout, "\nThis is exactly what would be sent (%d characters):\n\n--- system ---\n%s\n--- prompt ---\n%s", len(payload.System)+len(payload.Prompt), payload.System, payload.Prompt)
 		return exitOK
 	}
@@ -149,7 +151,7 @@ func runExplain(args []string, stdout, stderr io.Writer) int {
 	if *asJSON {
 		return jsonOut(stdout, stderr, res)
 	}
-	printEvidence(stdout, e)
+	printEvidence(stdout, e, src.API != nil)
 	switch {
 	case res.Report != nil:
 		printReport(stdout, res.Report, len(payload.System)+len(payload.Prompt))
@@ -169,11 +171,6 @@ func jsonOut(stdout, stderr io.Writer, v any) int {
 	return exitOK
 }
 
-// loadGraphQuiet loads the lockfile without reporting the error.
-func loadGraphQuiet(root string) (*model.Graph, error) {
-	return lockfile.Load(root, adapters...)
-}
-
 // installedVersion is the lowest installed version of pkg, so the
 // explanation covers every installed copy.
 func installedVersion(g *model.Graph, pkg string) string {
@@ -182,8 +179,8 @@ func installedVersion(g *model.Graph, pkg string) string {
 		if n.Kind != model.KindPackage || n.Name != pkg {
 			continue
 		}
-		v := explain.Exact(n.Version)
-		if v != "" && (low == "" || graph.CompareVersions(v, low) < 0) {
+		v := g.Release(n.Version)
+		if v != "" && (low == "" || g.CompareVersions(v, low) < 0) {
 			low = v
 		}
 	}
@@ -192,9 +189,8 @@ func installedVersion(g *model.Graph, pkg string) string {
 
 // usedSymbols scans the code and returns the export names it imports from
 // pkg; an empty (non-nil) list when nothing imports a named symbol.
-func usedSymbols(g *model.Graph, root, pkg string, stderr io.Writer) []string {
-	files := scanFiles(root, stderr)
-	idx := refs.Build(g, root, files)
+func usedSymbols(code ecosystem.Code, g *model.Graph, root, pkg string, stderr io.Writer) []string {
+	idx := loadRefs(code, root, g, stderr)
 	var ids []string
 	for _, n := range g.Nodes() {
 		if n.Kind == model.KindPackage && n.Name == pkg {
@@ -208,7 +204,9 @@ func usedSymbols(g *model.Graph, root, pkg string, stderr io.Writer) []string {
 	return used
 }
 
-func printEvidence(w io.Writer, e *explain.Evidence) {
+// printEvidence prints e; apiDiff is false when the ecosystem cannot compare
+// two versions' APIs, so that section is left out.
+func printEvidence(w io.Writer, e *explain.Evidence, apiDiff bool) {
 	from := e.From
 	if from == "" {
 		from = "(new)"
@@ -222,7 +220,13 @@ func printEvidence(w io.Writer, e *explain.Evidence) {
 	default:
 		fmt.Fprintf(w, "Your code imports: %s\n", strings.Join(e.Used, ", "))
 	}
+	if apiDiff {
+		printAPI(w, e)
+	}
+	printChangelog(w, e)
+}
 
+func printAPI(w io.Writer, e *explain.Evidence) {
 	fmt.Fprintln(w, "\nType declarations")
 	switch {
 	case e.API.Unsupported != "":
@@ -250,7 +254,9 @@ func printEvidence(w io.Writer, e *explain.Evidence) {
 	if e.API.Partial {
 		fmt.Fprintln(w, "  some re-exports could not be followed; the list may be incomplete")
 	}
+}
 
+func printChangelog(w io.Writer, e *explain.Evidence) {
 	fmt.Fprintln(w, "\nChangelog")
 	if len(e.Excerpts) == 0 {
 		fmt.Fprintln(w, "  nothing found")

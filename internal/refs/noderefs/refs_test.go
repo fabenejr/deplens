@@ -1,4 +1,4 @@
-package refs
+package noderefs
 
 import (
 	"fmt"
@@ -8,7 +8,8 @@ import (
 	"testing"
 
 	"github.com/fabenejr/deplens/internal/lockfile/pnpm"
-	"github.com/fabenejr/deplens/internal/scanner"
+	"github.com/fabenejr/deplens/internal/refs"
+	"github.com/fabenejr/deplens/internal/scanner/javascript"
 )
 
 // The pnpm fixture has source files in each workspace, a tsconfig with a
@@ -16,15 +17,15 @@ import (
 // hoisted import (clsx in apps/web), an import of a package that is not
 // installed at all (left-pad), a root-only dev dependency (typescript) and
 // "server-only", which Next.js provides.
-const fixture = "../lockfile/pnpm/testdata/workspace"
+const fixture = "../../lockfile/pnpm/testdata/workspace"
 
-func buildFixture(t *testing.T) *Index {
+func buildFixture(t *testing.T) *refs.Index {
 	t.Helper()
 	g, err := pnpm.Adapter{}.Load(fixture)
 	if err != nil {
 		t.Fatal(err)
 	}
-	files, err := scanner.ScanDir(fixture, scanner.Options{})
+	files, err := javascript.ScanDir(fixture, javascript.Options{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -83,9 +84,9 @@ func TestBuildUndeclared(t *testing.T) {
 
 func TestTo(t *testing.T) {
 	idx := buildFixture(t)
-	refs := idx.To("zod@3.23.8", "zod@3.24.1")
+	found := idx.To("zod@3.23.8", "zod@3.24.1")
 	var files []string
-	for _, r := range refs {
+	for _, r := range found {
 		files = append(files, r.File)
 	}
 	if !sort.StringsAreSorted(files) || len(files) != 2 {

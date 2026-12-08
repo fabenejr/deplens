@@ -1,5 +1,6 @@
 import { useApi } from '../api/client'
 import type { EdgeRef, NodeRef, PackageDetail } from '../api/types'
+import { useEcosystem } from '../ecosystem'
 import { ChangePanel } from './Change'
 import { CodeUsage } from './CodeUsage'
 import { GraphPanel } from './GraphPanel'
@@ -10,6 +11,7 @@ import { ErrorNote, Loading } from './Status'
 /** Focus mode: why a package is here, what it pulls in, and what it expects. */
 export function Focus({ name, version }: { name: string; version?: string }) {
   const res = useApi<PackageDetail>('package', { name, version })
+  const { capabilities } = useEcosystem()
 
   if (res.status === 'loading') return <Loading />
   if (res.status === 'error') return <ErrorNote error={res.error} />
@@ -51,7 +53,7 @@ export function Focus({ name, version }: { name: string; version?: string }) {
       <div className="relations">
         <Relations title="Depends on it" empty="Nothing depends on it." edges={d.dependents} side="from" nodes={d.nodes} />
         <Relations title="It depends on" empty="It has no dependencies." edges={d.dependencies} side="to" nodes={d.nodes} />
-        <Peers detail={d} />
+        {capabilities.peers && <Peers detail={d} />}
       </div>
     </article>
   )

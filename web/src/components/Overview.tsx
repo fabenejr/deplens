@@ -5,6 +5,7 @@ import { InstallMap } from './InstallMap'
 import { KindMark } from './kinds'
 import { Link, PackageLink } from './Link'
 import { ErrorNote, Loading } from './Status'
+import { useEcosystem } from '../ecosystem'
 
 function plural(n: number, one: string, many: string) {
   return `${n} ${n === 1 ? one : many}`
@@ -20,6 +21,8 @@ export function Overview({ overview }: { overview: OverviewData }) {
     { id: 'deprecated', count: c.deprecated, label: 'Deprecated' },
     { id: 'duplicates', count: c.duplicates, label: 'Installed twice or more' },
   ].filter((f) => f.count > 0)
+  const { peers, code } = overview.capabilities
+  const clean = [peers && 'broken peers', code && 'undeclared imports', 'version drift', 'deprecations'].filter(Boolean).join(', ')
 
   return (
     <div className="overview">
@@ -41,10 +44,10 @@ export function Overview({ overview }: { overview: OverviewData }) {
           )}
         </nav>
         <div className="findings-list">
-          {findings.length === 0 && <p className="muted">No broken peers, undeclared imports, version drift, deprecations or duplicates. Search for a package to see why it is installed.</p>}
+          {findings.length === 0 && <p className="muted">No {clean} or duplicates. Search for a package to see why it is installed.</p>}
           {c.peers > 0 && <PeersSection />}
           {c.undeclared > 0 && <UndeclaredSection />}
-          {c.drift > 0 && <DriftSection manager={overview.manager} />}
+          {c.drift > 0 && <DriftSection />}
           {c.deprecated > 0 && <DeprecatedSection />}
           {c.duplicates > 0 && <DuplicatesSection />}
         </div>
@@ -63,7 +66,8 @@ function Section({ id, title, intro, children }: { id: string; title: string; in
   )
 }
 
-function DriftSection({ manager }: { manager: string }) {
+function DriftSection() {
+  const { operations } = useEcosystem().capabilities
   const res = useApi<DriftItem[]>('drift')
   const { start, pending, error } = usePlanStart()
   return (
@@ -92,10 +96,12 @@ function DriftSection({ manager }: { manager: string }) {
                         {d.name}
                       </Link>
                       <span className="row-actions">
-                        <button type="button" className="quiet" disabled={pending !== null} onClick={() => void start({ kind: 'align', package: d.name }, `the alignment of ${d.name}`)}>
-                          Align
-                        </button>
-                        {manager === 'pnpm' && (
+                        {operations.includes('align') && (
+                          <button type="button" className="quiet" disabled={pending !== null} onClick={() => void start({ kind: 'align', package: d.name }, `the alignment of ${d.name}`)}>
+                            Align
+                          </button>
+                        )}
+                        {operations.includes('catalog') && (
                           <button type="button" className="quiet" disabled={pending !== null} onClick={() => void start({ kind: 'catalog', package: d.name }, `the move of ${d.name} to the catalog`)}>
                             Move to catalog
                           </button>
@@ -156,9 +162,10 @@ function PeersSection() {
 }
 
 function UndeclaredSection() {
+  const { manifest } = useEcosystem().ecosystem
   const res = useApi<UndeclaredItem[]>('undeclared')
   return (
-    <Section id="undeclared" title="Imported but not declared" intro="Code imports a package its workspace's package.json does not list. It works only while another package happens to bring it in, and breaks on a clean or stricter install.">
+    <Section id="undeclared" title="Imported but not declared" intro={`Code imports a package its workspace's ${manifest} does not list. It works only while another package happens to bring it in, and breaks on a clean or stricter install.`}>
       {res.status === 'loading' && <Loading />}
       {res.status === 'error' && <ErrorNote error={res.error} />}
       {res.status === 'ready' && (
@@ -199,9 +206,10 @@ function UndeclaredSection() {
 }
 
 function DuplicatesSection() {
+  const { peers } = useEcosystem().capabilities
   const res = useApi<DuplicateItem[]>('duplicates')
   return (
-    <Section id="duplicates" title="Installed more than once" intro="Several versions of one package, or several copies of one version resolved with different peers. Open one to see who pulls each copy in.">
+    <Section id="duplicates" title="Installed more than once" intro={`Several versions of one package${peers ? ', or several copies of one version resolved with different peers' : ''}. Open one to see who pulls each copy in.`}>
       {res.status === 'loading' && <Loading />}
       {res.status === 'error' && <ErrorNote error={res.error} />}
       {res.status === 'ready' && (

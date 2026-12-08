@@ -153,7 +153,7 @@ Your package manager resolves the change in a temporary copy. You see the file d
 
 ## Command line
 
-Commands that read your project take `-dir <project>`, and the ones that print a report take `-json`.
+Commands that read your project take `-dir <project>`, and the ones that print a report take `-json`. The ecosystem is detected from the lockfile; `-ecosystem node` names it.
 
 | Command | What it does |
 |---|---|
@@ -372,6 +372,7 @@ The UI listens on `127.0.0.1` only and every request needs the token from the pr
 ## Not supported yet
 
 - Yarn and Bun lockfiles.
+- Languages other than JavaScript and TypeScript.
 - Finding declared dependencies that nothing uses.
 - `overrides`, `resolutions` and named pnpm catalogs.
 - In `explain`: private registries that require authentication, `@types/*` packages and subpath exports.

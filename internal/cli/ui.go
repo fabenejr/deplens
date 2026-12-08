@@ -18,12 +18,8 @@ import (
 
 	"github.com/fabenejr/deplens/internal/aiconfig"
 	"github.com/fabenejr/deplens/internal/cache"
-	"github.com/fabenejr/deplens/internal/changelog"
-	"github.com/fabenejr/deplens/internal/explain"
-	"github.com/fabenejr/deplens/internal/lockfile"
 	"github.com/fabenejr/deplens/internal/model"
 	"github.com/fabenejr/deplens/internal/refs"
-	"github.com/fabenejr/deplens/internal/registry"
 	"github.com/fabenejr/deplens/internal/scanner"
 	"github.com/fabenejr/deplens/internal/server"
 	"github.com/fabenejr/deplens/internal/webui"
@@ -38,6 +34,7 @@ func runUI(args []string, stdout, stderr io.Writer) int {
 	noCode := fs.Bool("no-code", false, "skip scanning source files for imports")
 	provider := fs.String("provider", "", "AI provider for summaries (see deplens auth)")
 	modelName := fs.String("model", "", "AI model")
+	ecoID := ecosystemFlag(fs)
 	if code, ok := parseFlags(fs, args); !ok {
 		return code
 	}
@@ -46,7 +43,11 @@ func runUI(args []string, stdout, stderr io.Writer) int {
 		return exitUsage
 	}
 
-	g, ok := loadGraph(*dir, stderr)
+	eco, ok := selectEcosystem(*dir, *ecoID, stderr)
+	if !ok {
+		return exitUsage
+	}
+	g, ok := loadGraph(eco, *dir, stderr)
 	if !ok {
 		return exitProblems
 	}
@@ -56,16 +57,16 @@ func runUI(args []string, stdout, stderr io.Writer) int {
 	}
 	var code *refs.Index
 	var files []scanner.FileResult
-	if !*noCode {
+	if scan := eco.Code(); !*noCode && scan != nil {
 		start := time.Now()
-		files = scanFiles(root, stderr)
+		files = scanFiles(scan, root, stderr)
 		if files == nil {
 			files = []scanner.FileResult{}
 		}
-		code = refs.Build(g, root, files)
+		code = scan.Index(g, root, files)
 		fmt.Fprintf(stdout, "scanned %d source file(s) with imports in %s\n", code.Files, time.Since(start).Round(10*time.Millisecond))
 	}
-	srv, err := server.New(g, code, root, webui.FS())
+	srv, err := server.New(eco, g, code, root, webui.FS())
 	if err != nil {
 		fmt.Fprintf(stderr, "deplens: %v\n", err)
 		return exitProblems
@@ -73,12 +74,10 @@ func runUI(args []string, stdout, stderr io.Writer) int {
 	// Plans run in a temporary copy; only the user's click applies one.
 	// Explaining reads public registry and GitHub data; the AI provider is
 	// called only when the user asks, with the payload they were shown.
-	c := cache.Default()
-	explainCfg := &server.ExplainConfig{Sources: explain.Sources{
-		Registry:  registry.FromNpmrc(root, c),
-		Changelog: changelog.NewFetcher(os.Getenv("GITHUB_TOKEN"), c),
-		Cache:     c,
-	}}
+	var explainCfg *server.ExplainConfig
+	if src := eco.Sources(root, cache.Default(), os.Getenv("GITHUB_TOKEN")); src != nil {
+		explainCfg = &server.ExplainConfig{Sources: *src}
+	}
 	if store, err := aiconfig.Default(); err != nil {
 		fmt.Fprintf(stdout, "AI summaries are off: %v\n", err)
 	} else {
@@ -97,7 +96,7 @@ func runUI(args []string, stdout, stderr io.Writer) int {
 	}
 	srv.EnablePlanning(server.PlanConfig{
 		Files:   files,
-		Load:    func() (*model.Graph, error) { return lockfile.Load(root, adapters...) },
+		Load:    func() (*model.Graph, error) { return eco.Load(root) },
 		Explain: explainCfg,
 	})
 

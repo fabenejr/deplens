@@ -19,6 +19,7 @@ import (
 	"strings"
 
 	"github.com/fabenejr/deplens/internal/model"
+	"github.com/fabenejr/deplens/internal/npmsemver"
 )
 
 // FileName is the lockfile npm writes at the project root.
@@ -97,6 +98,7 @@ func Parse(r io.Reader) (*File, error) {
 // in several folders (npm has no peer-specific copies, unlike pnpm).
 func Build(lf *File) *model.Graph {
 	g := model.NewGraph("npm", fmt.Sprint(lf.LockfileVersion))
+	g.Versions = npmsemver.Scheme{}
 	b := builder{lf: lf, g: g, folder: map[string]string{}, seen: map[model.Edge]bool{}}
 
 	keys := sortedKeys(lf.Packages)

@@ -99,11 +99,13 @@ type ImpactSet struct { LockfileDiff, PeerIssues, APIDiff, AffectedRefs ... }
 ```
 cmd/deplens/            entrypoint (cli wiring only)
 internal/model/         domain types, no dependencies
+internal/ecosystem/     what one packaging ecosystem provides (ADR-0022); node/ composes the Node.js parts
 internal/lockfile/      Adapter interface + pnpm/, npm/ implementations
+internal/npmsemver/     npm's version ordering and ranges
 internal/graph/         queries: why, drift, duplicates, peers
-internal/scanner/       tree-sitter import/symbol extraction (parallel, .gitignore-aware)
-internal/refs/          imports resolved against the graph; undeclared imports
-internal/planner/       ops on manifests/catalog, simulate (--lockfile-only in temp copy), impact set, apply on a git branch
+internal/scanner/       parallel, .gitignore-aware source walk; javascript/ extracts imports with tree-sitter
+internal/refs/          imports resolved against the graph; undeclared imports; noderefs/ adds Node.js rules
+internal/planner/       simulate in a temp copy, impact set, apply on a git branch; nodeplan/ edits package.json and the pnpm catalog
 internal/registry/      npm registry client: manifests, integrity-checked tarballs
 internal/changelog/     changelog sections from tarballs, GitHub Releases, repositories
 internal/apidiff/       exported API of .d.ts files and its diff between versions

@@ -10,9 +10,8 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"errors"
 	"fmt"
-	"os/exec"
-	"strings"
 	"time"
 
 	"github.com/fabenejr/deplens/internal/model"
@@ -46,32 +45,40 @@ type Plan struct {
 	CodeScanned bool            `json:"codeScanned"`
 
 	root    string
+	install Install
 	hash    string            // fingerprint of the inputs the plan was made from
 	inputs  []string          // the files hash covers
+	dirs    []string          // folders where a new file makes the plan stale
 	writes  map[string][]byte // path -> new content, lockfile included
 	lockRel string
 }
 
 // Options configure Build.
 type Options struct {
-	// Runner resolves the change; nil means ExecRunner.
+	// Backend is the ecosystem of the repository; required.
+	Backend Backend
+	// Runner resolves the change; nil means the Backend's.
 	Runner Runner
 	// Files are the scanned sources; nil skips the code impact.
 	Files []scanner.FileResult
 	// Latest looks up the newest version of a package when an update or a
-	// replace has no range; nil means LatestVersion.
+	// replace has no range; nil means the Backend's.
 	Latest func(ctx context.Context, manager, pkg string) (string, error)
 }
 
 // Build plans op against the repository at root, whose current graph is g.
 func Build(ctx context.Context, root string, g *model.Graph, op Op, opts Options) (*Plan, error) {
+	b := opts.Backend
+	if b == nil {
+		return nil, errors.New("planning changes is not supported for this repository")
+	}
 	if opts.Runner == nil {
-		opts.Runner = ExecRunner{}
+		opts.Runner = b.Runner()
 	}
 	if opts.Latest == nil {
-		opts.Latest = LatestVersion
+		opts.Latest = b.Latest
 	}
-	s, err := takeSnapshot(root, g)
+	s, err := b.Snapshot(root, g)
 	if err != nil {
 		return nil, err
 	}
@@ -80,20 +87,20 @@ func Build(ctx context.Context, root string, g *model.Graph, op Op, opts Options
 		if op.Kind == OpReplace {
 			target = op.With
 		}
-		if !validPackageName(target) {
+		if !b.ValidName(target) {
 			return nil, fmt.Errorf("%w: %q is not a valid package name", ErrInvalidOp, target)
 		}
-		v, err := opts.Latest(ctx, s.manager, target)
+		v, err := opts.Latest(ctx, s.Manager, target)
 		if err != nil {
 			return nil, err
 		}
-		op.Spec = "^" + v
+		op.Spec = b.Range(v)
 	}
-	changes, op, err := edit(s, g, op)
+	changes, op, err := Edit(b, s, g, op)
 	if err != nil {
 		return nil, err
 	}
-	sim, err := simulate(ctx, s, changes, opts.Runner)
+	sim, err := simulate(ctx, b, s, changes, opts.Runner)
 	if err != nil {
 		return nil, err
 	}
@@ -103,20 +110,20 @@ func Build(ctx context.Context, root string, g *model.Graph, op Op, opts Options
 		return nil, err
 	}
 	p := &Plan{
-		ID: id, Op: op, Title: op.Title(), Manager: s.manager, Created: time.Now(),
-		root: s.root, hash: s.hash(), inputs: sortedKeys(s.files), writes: map[string][]byte{}, lockRel: s.lockfile,
-		CodeScanned: opts.Files != nil,
+		ID: id, Op: op, Title: op.Title(), Manager: s.Manager, Created: time.Now(),
+		root: s.Root, install: b.Install(s.Manager), hash: s.Hash(), inputs: sortedKeys(s.Files), dirs: s.dirs,
+		writes: map[string][]byte{}, lockRel: s.Lockfile, CodeScanned: opts.Files != nil,
 	}
 	for _, path := range sortedKeys(changes) {
-		d := lineDiff(string(s.files[path]), string(changes[path]))
+		d := lineDiff(string(s.Files[path]), string(changes[path]))
 		add, rem := countChanges(d)
 		p.Files = append(p.Files, FileChange{Path: path, Added: add, Removed: rem, Diff: d})
 		p.writes[path] = changes[path]
 	}
-	if !bytes.Equal(sim.lockfile, s.files[s.lockfile]) {
-		add, rem := countChanges(lineDiff(string(s.files[s.lockfile]), string(sim.lockfile)))
-		p.Files = append(p.Files, FileChange{Path: s.lockfile, Lockfile: true, Added: add, Removed: rem})
-		p.writes[s.lockfile] = sim.lockfile
+	if !bytes.Equal(sim.lockfile, s.Files[s.Lockfile]) {
+		add, rem := countChanges(lineDiff(string(s.Files[s.Lockfile]), string(sim.lockfile)))
+		p.Files = append(p.Files, FileChange{Path: s.Lockfile, Lockfile: true, Added: add, Removed: rem})
+		p.writes[s.Lockfile] = sim.lockfile
 	}
 
 	p.Versions = versionChanges(g, sim.graph)
@@ -124,8 +131,8 @@ func Build(ctx context.Context, root string, g *model.Graph, op Op, opts Options
 
 	var before, after *refs.Index
 	if opts.Files != nil {
-		before = refs.Build(g, s.root, opts.Files)
-		after = refs.Build(sim.graph, s.root, opts.Files)
+		before = b.Index(g, s.Root, opts.Files)
+		after = b.Index(sim.graph, s.Root, opts.Files)
 	}
 	p.Introduced, p.Fixed = problemDelta(problems(g, before), problems(sim.graph, after))
 
@@ -150,33 +157,4 @@ func newID() (string, error) {
 		return "", err
 	}
 	return hex.EncodeToString(b), nil
-}
-
-// LatestVersion asks the package manager for the newest published version
-// of pkg (the "latest" dist-tag). pkg must be a valid package name, so it can
-// never be read as a flag.
-func LatestVersion(ctx context.Context, manager, pkg string) (string, error) {
-	if !validPackageName(pkg) {
-		return "", fmt.Errorf("%w: %q is not a valid package name", ErrInvalidOp, pkg)
-	}
-	if manager != "pnpm" && manager != "npm" {
-		return "", fmt.Errorf("unsupported package manager %q", manager)
-	}
-	bin, err := exec.LookPath(manager)
-	if err != nil {
-		return "", fmt.Errorf("%s: %w", manager, ErrManagerMissing)
-	}
-	ctx, cancel := context.WithTimeout(ctx, time.Minute)
-	defer cancel()
-	cmd := exec.CommandContext(ctx, bin, "view", pkg+"@latest", "version")
-	var out, errOut bytes.Buffer
-	cmd.Stdout, cmd.Stderr = &out, &errOut
-	if err := cmd.Run(); err != nil {
-		return "", fmt.Errorf("looking up the latest %s: %w\n%s", pkg, err, tail(errOut.String(), 10))
-	}
-	v := strings.TrimSpace(out.String())
-	if v == "" || !validSpec(v) || strings.ContainsAny(v, " \n") {
-		return "", fmt.Errorf("unexpected version %q for %s", v, pkg)
-	}
-	return v, nil
 }

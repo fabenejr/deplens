@@ -1,6 +1,7 @@
 import { useId, useState, type SubmitEvent } from 'react'
 import { apiPost, asApiError, type ApiError } from '../api/client'
 import type { PackageDetail, Plan, PlanRequest } from '../api/types'
+import { useEcosystem } from '../ecosystem'
 import { navigate } from '../route'
 import { ErrorNote } from './Status'
 
@@ -46,6 +47,8 @@ export function ChangePanel({ detail }: { detail: PackageDetail }) {
   const [workspace, setWorkspace] = useState('')
   const { start, pending, error } = usePlanStart()
   const ids = useId()
+  const { ecosystem, capabilities } = useEcosystem()
+  const modes = MODES.filter((m) => capabilities.operations.includes(m.mode))
 
   // Workspaces that declare the package (any version), by path.
   const declaring = new Map<string, string>()
@@ -53,7 +56,7 @@ export function ChangePanel({ detail }: { detail: PackageDetail }) {
     const n = detail.nodes[e.from]
     if (n?.kind === 'workspace' && n.path) declaring.set(n.path, n.label)
   }
-  if (declaring.size === 0) return null
+  if (declaring.size === 0 || modes.length === 0) return null
 
   const submit = (ev: SubmitEvent<HTMLFormElement>) => {
     ev.preventDefault()
@@ -70,7 +73,7 @@ export function ChangePanel({ detail }: { detail: PackageDetail }) {
       <div className="change-bar">
         <h2 id={`${ids}-title`}>Change it</h2>
         <div className="segmented" role="group" aria-label="Kind of change">
-          {MODES.map((m) => (
+          {modes.map((m) => (
             <button key={m.mode} type="button" aria-pressed={mode === m.mode} onClick={() => setMode(mode === m.mode ? null : m.mode)} disabled={pending !== null}>
               {m.label}
             </button>
@@ -108,7 +111,11 @@ export function ChangePanel({ detail }: { detail: PackageDetail }) {
         </form>
       )}
       {mode === 'remove' && !pending && (
-        <p className="muted hint">Removes it from dependencies, devDependencies, optionalDependencies and peerDependencies.</p>
+        <p className="muted hint">
+          {ecosystem.id === 'node'
+            ? 'Removes it from dependencies, devDependencies, optionalDependencies and peerDependencies.'
+            : `Removes every declaration of it in ${ecosystem.manifest}.`}
+        </p>
       )}
       {pending && <Resolving what={pending} />}
       {error && <ErrorNote error={error} />}

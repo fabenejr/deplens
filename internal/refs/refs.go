@@ -1,11 +1,11 @@
 // Package refs connects the scanner's imports to the dependency graph: which
 // file of which workspace imports which installed package, and which imports
 // rely on a package the workspace never declared.
-// See docs/adr/0005-symbol-level-code-references.md.
+// See docs/adr/0005-symbol-level-code-references.md. What is particular to an
+// ecosystem comes in as Rules (ADR-0022).
 package refs
 
 import (
-	"path/filepath"
 	"sort"
 	"strings"
 
@@ -37,10 +37,21 @@ type Undeclared struct {
 	First model.Reference `json:"first"`
 }
 
-// Build resolves scanned files against g. root is the repository root, used
-// to read the workspaces' tsconfig files.
-func Build(g *model.Graph, root string, files []scanner.FileResult) *Index {
-	r := newResolver(g, root)
+// Rules are what an ecosystem knows about resolving imports beyond what a
+// workspace declares.
+type Rules interface {
+	// Providers names other declared dependencies that can satisfy imp,
+	// tried in order after its own package name.
+	Providers(imp model.Import) []string
+	// Own reports whether imp is the code of the workspace at wsPath (a path
+	// alias, for instance) rather than a package.
+	Own(wsPath string, imp model.Import) bool
+}
+
+// Build resolves scanned files against g; nil rules add nothing to what the
+// workspaces declare.
+func Build(g *model.Graph, files []scanner.FileResult, rules Rules) *Index {
+	r := newResolver(g, rules)
 	idx := &Index{Files: len(files), byTarget: map[string][]int{}}
 	type key struct{ ws, pkg string }
 	undeclared := map[key]*Undeclared{}
@@ -117,18 +128,18 @@ const (
 type workspace struct {
 	node *model.Node
 	// deps maps the name the workspace imports by to the node it resolves to.
-	deps    map[string]string
-	aliases *aliases
+	deps map[string]string
 }
 
 type resolver struct {
 	workspaces []*workspace // deepest path first
 	root       *workspace
 	installed  map[string]bool
+	rules      Rules
 }
 
-func newResolver(g *model.Graph, rootDir string) *resolver {
-	r := &resolver{installed: map[string]bool{}}
+func newResolver(g *model.Graph, rules Rules) *resolver {
+	r := &resolver{installed: map[string]bool{}, rules: rules}
 	for _, n := range g.Nodes() {
 		if n.Kind == model.KindPackage {
 			r.installed[n.Name] = true
@@ -145,7 +156,6 @@ func newResolver(g *model.Graph, rootDir string) *resolver {
 				ws.deps[name] = e.To
 			}
 		}
-		ws.aliases = loadAliases(rootDir, filepath.Join(rootDir, filepath.FromSlash(n.Path)))
 		r.workspaces = append(r.workspaces, ws)
 		if n.Path == "." {
 			r.root = ws
@@ -177,7 +187,7 @@ func (r *resolver) workspaceOf(file string) *workspace {
 
 // resolve follows the order a reader expects: what the workspace declares,
 // then its own aliases, then what the repository root declares.
-func (r *resolver) resolve(ws *workspace, imp scanner.Import) (target string, viaRoot bool, o outcome) {
+func (r *resolver) resolve(ws *workspace, imp model.Import) (target string, viaRoot bool, o outcome) {
 	pkg := imp.Package
 	if pkg == ws.node.Name {
 		return "", false, internal // self-reference through the package name
@@ -185,43 +195,25 @@ func (r *resolver) resolve(ws *workspace, imp scanner.Import) (target string, vi
 	if id, ok := ws.deps[pkg]; ok {
 		return id, false, resolved
 	}
-	if imp.TypeOnly {
-		if id, ok := ws.deps[typesPackage(pkg)]; ok {
-			return id, false, resolved
+	if r.rules != nil {
+		for _, name := range r.rules.Providers(imp) {
+			if id, ok := ws.deps[name]; ok {
+				return id, false, resolved
+			}
 		}
-	}
-	if host, ok := frameworkModules[pkg]; ok {
-		if id, ok := ws.deps[host]; ok {
-			return id, false, resolved
+		if r.rules.Own(ws.node.Path, imp) {
+			return "", false, internal
 		}
-	}
-	if ws.aliases.internal(imp.Specifier) {
-		return "", false, internal
 	}
 	if r.root != nil && r.root != ws {
 		if id, ok := r.root.deps[pkg]; ok {
 			return id, true, resolved
 		}
-		if r.root.aliases.internal(imp.Specifier) {
+		if r.rules != nil && r.rules.Own(r.root.node.Path, imp) {
 			return "", false, internal
 		}
 	}
 	return "", false, missing
-}
-
-// frameworkModules are importable without being installed because a
-// framework the workspace depends on provides them; they resolve to it.
-var frameworkModules = map[string]string{
-	"server-only": "next", // Next.js aliases these to its own copies
-	"client-only": "next",
-}
-
-// typesPackage is the DefinitelyTyped name: "a" -> "@types/a", "@s/a" -> "@types/s__a".
-func typesPackage(pkg string) string {
-	if scope, name, ok := strings.Cut(strings.TrimPrefix(pkg, "@"), "/"); ok && strings.HasPrefix(pkg, "@") {
-		return "@types/" + scope + "__" + name
-	}
-	return "@types/" + pkg
 }
 
 // SymbolUse is how many files import one export of a package.

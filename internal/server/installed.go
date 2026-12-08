@@ -4,7 +4,6 @@ import (
 	"slices"
 	"sort"
 
-	"github.com/fabenejr/deplens/internal/graph"
 	"github.com/fabenejr/deplens/internal/model"
 )
 
@@ -57,7 +56,7 @@ func installedPackages(g *model.Graph, idx *index) []InstalledPackage {
 		if out[i].Name != out[j].Name {
 			return out[i].Name < out[j].Name
 		}
-		return graph.CompareVersions(out[i].Version, out[j].Version) < 0
+		return g.CompareVersions(out[i].Version, out[j].Version) < 0
 	})
 	return out
 }

@@ -105,29 +105,31 @@ func (p *Plan) Apply(ctx context.Context) (*Applied, error) {
 		return nil, err
 	}
 	p.writes = nil
-	return &Applied{Branch: branch, Base: base, Commit: sha, Files: paths, Next: p.Manager + " install"}, nil
+	return &Applied{Branch: branch, Base: base, Commit: sha, Files: paths, Next: p.install.Command}, nil
 }
 
 // checkFresh re-reads the plan's inputs and compares their fingerprint.
 func (p *Plan) checkFresh() error {
-	s := &snapshot{root: p.root, files: map[string][]byte{}}
+	s := &Snapshot{Root: p.root, Files: map[string][]byte{}}
 	for _, rel := range p.inputs {
 		b, err := s.readFile(rel)
 		if err != nil {
 			return fmt.Errorf("%w: %w", ErrStale, err)
 		}
-		s.files[rel] = b
+		s.Files[rel] = b
 	}
-	patches, err := s.listDir(patchesDir)
-	if err != nil {
-		return err
-	}
-	for _, rel := range patches {
-		if _, ok := s.files[rel]; !ok {
-			return ErrStale
+	for _, dir := range p.dirs {
+		files, err := s.listDir(dir)
+		if err != nil {
+			return err
+		}
+		for _, rel := range files {
+			if _, ok := s.Files[rel]; !ok {
+				return ErrStale
+			}
 		}
 	}
-	if s.hash() != p.hash {
+	if s.Hash() != p.hash {
 		return ErrStale
 	}
 	return nil
@@ -143,7 +145,7 @@ func (p *Plan) commitMessage() string {
 	if len(p.Versions) > 0 {
 		b.WriteString("\n")
 	}
-	fmt.Fprintf(&b, "Planned and applied with deplens. Run `%s install` to update node_modules.\n", p.Manager)
+	fmt.Fprintf(&b, "Planned and applied with deplens. Run `%s` to update %s.\n", p.install.Command, p.install.Updates)
 	return b.String()
 }
 
@@ -184,7 +186,7 @@ func (g git) run(ctx context.Context, args ...string) (string, error) {
 	var out, errOut bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &out, &errOut
 	if err := cmd.Run(); err != nil {
-		return "", fmt.Errorf("git %s: %w\n%s", args[0], err, tail(errOut.String()+out.String(), 20))
+		return "", fmt.Errorf("git %s: %w\n%s", args[0], err, Tail(errOut.String()+out.String(), 20))
 	}
 	return strings.TrimSpace(out.String()), nil
 }

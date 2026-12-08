@@ -17,12 +17,14 @@ import (
 	"strings"
 	"sync/atomic"
 
+	"github.com/fabenejr/deplens/internal/ecosystem"
 	"github.com/fabenejr/deplens/internal/model"
 	"github.com/fabenejr/deplens/internal/refs"
 )
 
 // Server serves the API and the embedded UI.
 type Server struct {
+	eco    ecosystem.Ecosystem
 	root   string
 	token  string
 	assets fs.FS
@@ -48,15 +50,15 @@ func (s *Server) setState(g *model.Graph, code *refs.Index) {
 	s.state.Store(&state{graph: g, idx: buildIndex(g, code), refs: code})
 }
 
-// New returns a server for g and the code references in code (nil when the
-// code was not scanned). root is the repository root shown in the UI; assets
+// New returns a server for g, a graph of the ecosystem eco, and the code
+// references in code (nil when the code was not scanned). root is the repository root shown in the UI; assets
 // is the built web UI (index.html at its root).
-func New(g *model.Graph, code *refs.Index, root string, assets fs.FS) (*Server, error) {
+func New(eco ecosystem.Ecosystem, g *model.Graph, code *refs.Index, root string, assets fs.FS) (*Server, error) {
 	token, err := newToken()
 	if err != nil {
 		return nil, err
 	}
-	s := &Server{root: root, token: token, assets: assets}
+	s := &Server{eco: eco, root: root, token: token, assets: assets}
 	s.setState(g, code)
 	return s, nil
 }
