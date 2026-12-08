@@ -103,7 +103,7 @@ func (s *Server) packages(w http.ResponseWriter, _ *http.Request) {
 func (s *Server) overview(w http.ResponseWriter, _ *http.Request) {
 	st := s.cur()
 	g := st.graph
-	ov := Overview{Manager: g.Manager, LockfileVersion: g.LockfileVersion, Root: s.root}
+	ov := Overview{Manager: g.Manager, LockfileVersion: g.LockfileVersion, Root: s.root, ReloadError: st.reloadError}
 	info := s.eco.Info()
 	ov.Ecosystem = EcosystemInfo{ID: info.ID, Name: info.Name, Manifest: info.Manifest, Installed: info.Installed, DuplicateNote: info.DuplicateNote}
 	ov.Capabilities = s.capabilities(g.Manager)

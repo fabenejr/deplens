@@ -39,6 +39,9 @@ func (Ecosystem) Capabilities(string) ecosystem.Capabilities { return ecosystem.
 // Detect implements ecosystem.Ecosystem.
 func (Ecosystem) Detect(root string) bool { return uv.Adapter{}.Detect(root) }
 
+// Lockfiles implements ecosystem.Ecosystem.
+func (Ecosystem) Lockfiles() []string { return []string{uv.FileName} }
+
 // Load implements ecosystem.Ecosystem.
 func (Ecosystem) Load(root string) (*model.Graph, error) { return lockfile.Load(root, uv.Adapter{}) }
 

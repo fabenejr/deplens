@@ -12,7 +12,6 @@ import (
 
 	"github.com/fabenejr/deplens/internal/model"
 	"github.com/fabenejr/deplens/internal/planner"
-	"github.com/fabenejr/deplens/internal/refs"
 	"github.com/fabenejr/deplens/internal/scanner"
 )
 
@@ -20,8 +19,6 @@ import (
 type PlanConfig struct {
 	// Files are the scanned sources; nil when the code was not scanned.
 	Files []scanner.FileResult
-	// Load re-reads the lockfile after a plan is applied.
-	Load func() (*model.Graph, error)
 	// Runner and Latest default to the real package manager.
 	Runner planner.Runner
 	Latest func(ctx context.Context, manager, pkg string) (string, error)
@@ -188,15 +185,7 @@ func (s *Server) applyPlan(w http.ResponseWriter, r *http.Request) {
 	s.plans.mu.Unlock()
 
 	// The repository is now on the new branch: serve its graph.
-	if s.plans.cfg.Load != nil {
-		if g, err := s.plans.cfg.Load(); err == nil {
-			var code *refs.Index
-			if scan := s.eco.Code(); scan != nil && s.plans.cfg.Files != nil {
-				code = scan.Index(g, s.root, s.plans.cfg.Files)
-			}
-			s.setState(g, code)
-		}
-	}
+	s.refresh(true)
 	writeJSON(w, res)
 }
 

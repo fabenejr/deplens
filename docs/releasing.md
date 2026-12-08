@@ -4,7 +4,7 @@ A release starts with a tag `vX.Y.Z` on `main`. [`release.yml`](../.github/workf
 
 ## Version numbers
 
-deplens follows [Semantic Versioning](https://semver.org/). The public interface is the command line (commands, flags, exit codes and `-json` output), the MCP tools and the names of the release files. The HTTP API between the binary and its own web UI is internal.
+deplens follows [Semantic Versioning](https://semver.org/). The public interface is the command line (commands, flags, exit codes and `-json` output), the MCP tools, the names of the release files and the HTTP API that `ui -json` announces. The API has its own version number, which other clients check ([ADR-0025](adr/0025-contract-for-other-clients.md)).
 
 | Change | Before 1.0 | From 1.0 |
 |---|---|---|
@@ -23,7 +23,8 @@ A suffix such as `v0.2.0-rc.1` marks a pre-release. It never becomes "latest".
 | `deplens_darwin_arm64.tar.gz` | macOS, Apple silicon |
 | `deplens_darwin_amd64.tar.gz` | macOS, Intel |
 | `deplens_windows_amd64.zip` | Windows x64 |
-| `checksums.txt` | SHA-256 of the archives |
+| `deplens_api_types.ts` | TypeScript types and version of the HTTP API |
+| `checksums.txt` | SHA-256 of the files above |
 
 Each archive holds one folder with the binary, `LICENSE`, `README.md` and `CHANGELOG.md`. Every platform is built on its own runner because the scanner needs cgo ([ADR-0011](adr/0011-go-backend-typescript-ui.md)). The Linux and Windows binaries are statically linked. The binaries are not code-signed; their origin is proven by a build provenance attestation.
 

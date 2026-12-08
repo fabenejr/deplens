@@ -40,6 +40,9 @@ func (Ecosystem) Capabilities(string) ecosystem.Capabilities {
 // Detect implements ecosystem.Ecosystem.
 func (Ecosystem) Detect(root string) bool { return cargo.Adapter{}.Detect(root) }
 
+// Lockfiles implements ecosystem.Ecosystem.
+func (Ecosystem) Lockfiles() []string { return []string{cargo.FileName} }
+
 // Load implements ecosystem.Ecosystem.
 func (Ecosystem) Load(root string) (*model.Graph, error) {
 	return lockfile.Load(root, cargo.Adapter{})

@@ -4,6 +4,14 @@ All notable changes to deplens are listed here. The format follows [Keep a Chang
 
 ## Unreleased
 
+### Added
+
+- For editor extensions and other programs: `deplens ui -json` prints the address, session token and API version as one JSON line, `GET /api/version` reports the API version, and releases carry the API types as `deplens_api_types.ts` ([ADR-0025](docs/adr/0025-contract-for-other-clients.md)).
+
+### Changed
+
+- The web UI server reads the lockfile again when it changes, not only after applying a plan.
+
 ## 0.1.0 - 2026-12-08
 
 The first published release.

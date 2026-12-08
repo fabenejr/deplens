@@ -15,6 +15,7 @@ import (
 	"net"
 	"net/http"
 	"strings"
+	"sync"
 	"sync/atomic"
 
 	"github.com/fabenejr/deplens/internal/ecosystem"
@@ -24,6 +25,9 @@ import (
 
 // Server serves the API and the embedded UI.
 type Server struct {
+	// Version is the deplens release, reported by GET /api/version.
+	Version string
+
 	eco    ecosystem.Ecosystem
 	root   string
 	token  string
@@ -33,15 +37,20 @@ type Server struct {
 	// provider is who summarizes evidence; it can change while serving.
 	provider atomic.Pointer[activeProvider]
 	ai       *aiSettings // nil until EnableAI
+
+	watchMu sync.Mutex
+	watch   *watcher // nil until EnableReload
 }
 
-// state is what the read endpoints serve. It is replaced as a whole when an
-// applied plan changes the repository, so a request never sees a mix.
+// state is what the read endpoints serve. It is replaced as a whole when the
+// lockfile changes, so a request never sees a mix.
 type state struct {
 	graph *model.Graph
 	idx   *index
 	// refs is nil when the code was not scanned.
 	refs *refs.Index
+	// reloadError is set when a newer lockfile could not be read.
+	reloadError string
 }
 
 func (s *Server) cur() *state { return s.state.Load() }
@@ -70,6 +79,7 @@ func (s *Server) Token() string { return s.token }
 // Handler returns the HTTP handler with all security middleware applied.
 func (s *Server) Handler() http.Handler {
 	api := http.NewServeMux()
+	api.HandleFunc("GET /api/version", s.version)
 	api.HandleFunc("GET /api/overview", s.overview)
 	api.HandleFunc("GET /api/drift", s.drift)
 	api.HandleFunc("GET /api/duplicates", s.duplicates)
@@ -97,9 +107,13 @@ func (s *Server) Handler() http.Handler {
 	})
 
 	mux := http.NewServeMux()
-	mux.Handle("/api/", s.requireToken(api))
+	mux.Handle("/api/", s.requireToken(s.reloadChanged(api)))
 	mux.Handle("/", s.static())
 	return securityHeaders(loopbackHostOnly(mux))
+}
+
+func (s *Server) version(w http.ResponseWriter, _ *http.Request) {
+	writeJSON(w, VersionInfo{APIVersion: APIVersion, Version: s.Version})
 }
 
 // static serves the UI; unknown paths fall back to index.html (SPA routing).
