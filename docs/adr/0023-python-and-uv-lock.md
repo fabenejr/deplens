@@ -41,6 +41,6 @@ Python declares none of the optional capabilities yet: no peers, no deprecations
 ## Consequences
 
 - `internal/graph` and `internal/model` changed, against what ADR-0022 expected of a new ecosystem: extras and forks are properties of the graph that no Node.js lockfile has. For Node.js the new fields are empty and the behaviour is the same.
-- A third dependency, `github.com/BurntSushi/toml`, parses the lockfile. Editing `pyproject.toml` while keeping its comments, needed for planning, is a separate problem.
+- A new dependency, `github.com/pelletier/go-toml/v2`, parses the lockfile. Editing `pyproject.toml` while keeping its comments, needed for planning, is a separate problem.
 - One workspace may be shown with two versions of a package, each for some environment.
 - Planning must make sure that resolving executes no third-party build code ([ADR-0016](0016-planning-and-applying-changes.md)), and explaining needs the changelog reader to order versions as PEP 440 does.

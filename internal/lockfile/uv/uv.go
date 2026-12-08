@@ -17,7 +17,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/BurntSushi/toml"
+	"github.com/pelletier/go-toml/v2"
 
 	"github.com/fabenejr/deplens/internal/model"
 	"github.com/fabenejr/deplens/internal/pypi"
@@ -111,7 +111,7 @@ type Requirement struct {
 // Parse decodes a uv.lock.
 func Parse(r io.Reader) (*File, error) {
 	var lf File
-	if _, err := toml.NewDecoder(r).Decode(&lf); err != nil {
+	if err := toml.NewDecoder(r).Decode(&lf); err != nil {
 		return nil, fmt.Errorf("parse %s: %w", FileName, err)
 	}
 	if lf.Version != 1 {
