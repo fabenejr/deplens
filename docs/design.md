@@ -4,7 +4,7 @@
 
 ## 1. Problem
 
-In Node.js monorepos it is hard to answer basic questions about dependencies:
+In monorepos it is hard to answer basic questions about dependencies (Node.js is the first [ecosystem](adr/0022-ecosystems.md) deplens reads):
 
 - Is this package a **direct**, **dev**, **peer**, **optional** or **transitive** dependency — and of which workspace?
 - **Why** is this package (or this second version of it) in my tree?
