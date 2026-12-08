@@ -28,6 +28,9 @@ type Server struct {
 	assets fs.FS
 	state  atomic.Pointer[state]
 	plans  *planStore // nil until EnablePlanning
+	// provider is who summarizes evidence; it can change while serving.
+	provider atomic.Pointer[activeProvider]
+	ai       *aiSettings // nil until EnableAI
 }
 
 // state is what the read endpoints serve. It is replaced as a whole when an
@@ -79,6 +82,14 @@ func (s *Server) Handler() http.Handler {
 	api.HandleFunc("POST /api/plans/{id}/apply", requireWrite(s.applyPlan))
 	api.HandleFunc("POST /api/plans/{id}/explain", requireWrite(s.explainPlan))
 	api.HandleFunc("POST /api/plans/{id}/explain/ai", requireWrite(s.explainAI))
+	api.HandleFunc("GET /api/ai", s.aiState)
+	api.HandleFunc("GET /api/ai/login", s.aiLoginState)
+	api.HandleFunc("POST /api/ai/save", requireWrite(s.aiSave))
+	api.HandleFunc("POST /api/ai/use", requireWrite(s.aiUse))
+	api.HandleFunc("POST /api/ai/test", requireWrite(s.aiTest))
+	api.HandleFunc("POST /api/ai/logout", requireWrite(s.aiLogout))
+	api.HandleFunc("POST /api/ai/login", requireWrite(s.aiLogin))
+	api.HandleFunc("POST /api/ai/login/cancel", requireWrite(s.aiLoginCancel))
 	api.HandleFunc("GET /api/", func(w http.ResponseWriter, _ *http.Request) {
 		writeError(w, http.StatusNotFound, "unknown endpoint")
 	})

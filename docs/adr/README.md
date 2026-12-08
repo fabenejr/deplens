@@ -24,5 +24,6 @@ We record significant decisions as ADRs ([Michael Nygard's format](https://cogni
 | [0018](0018-ai-providers-and-credentials.md) | AI providers and credentials | Accepted |
 | [0019](0019-mcp-server-and-chatgpt-sign-in.md) | MCP server and Sign in with ChatGPT | Accepted |
 | [0020](0020-3d-view-of-the-chain-graph.md) | 3D view of the chain graph | Accepted |
+| [0021](0021-ai-settings-in-the-web-ui.md) | AI settings in the web UI | Accepted |
 
 New ADR: copy [`template.md`](template.md) to the next number.

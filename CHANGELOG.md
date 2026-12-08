@@ -7,6 +7,11 @@ All notable changes to deplens are listed here. The format follows [Keep a Chang
 ### Added
 
 - Prebuilt binaries with the web UI for Linux (x64 and arm64), macOS (Apple silicon and Intel) and Windows (x64), with checksums and build provenance.
+- AI settings in the web UI: choose a provider and model, save a key, sign in through the browser, test and sign out, without restarting.
+
+### Fixed
+
+- A provider error that echoed the API key could keep part of it when the message was shortened.
 
 ## 0.0.1
 

@@ -38,7 +38,7 @@ func awaitCallback(ctx context.Context, path string, accept func(url.Values) boo
 			return
 		}
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
-		_, _ = io.WriteString(w, "You can close this tab and go back to the terminal.\n")
+		_, _ = io.WriteString(w, "You can close this tab and go back to deplens.\n")
 		select {
 		case got <- r.URL.Query():
 		default:

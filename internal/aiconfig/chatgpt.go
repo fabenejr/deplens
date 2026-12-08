@@ -31,6 +31,8 @@ const (
 	chatGPTResource = "https://api.openai.com/v1"
 	// newClient asks OpenAI to register a client during the sign-in.
 	newClient = "dynamic_agent_client"
+	// chatGPTLock keeps two users of the refresh token apart.
+	chatGPTLock = "chatgpt.lock"
 )
 
 // ChatGPTIdentity is what OpenAI knows this installation by.
@@ -75,7 +77,7 @@ func NewChatGPT(open func(string)) *ChatGPT {
 }
 
 // errSignInAgain means the saved session can no longer be refreshed.
-var errSignInAgain = errors.New("the ChatGPT sign-in has expired; run `deplens auth login chatgpt`")
+var errSignInAgain = errors.New("the ChatGPT sign-in has expired; sign in again (AI settings, or `deplens auth login chatgpt`)")
 
 // SignIn sends the user to the browser. clientID is the one issued by an
 // earlier sign-in, or empty to register.
@@ -348,6 +350,14 @@ func (s *Store) ChatGPTIdentity(newAccount bool) (ChatGPTIdentity, error) {
 
 // LoginChatGPT saves a sign-in and makes it the default provider.
 func (s *Store) LoginChatGPT(t ChatGPTTokens, model string) (string, error) {
+	// A refresh of the previous session must not replace the new one.
+	ctx, cancel := context.WithTimeout(context.Background(), revokeTimeout)
+	defer cancel()
+	unlock, err := s.lock(ctx, chatGPTLock)
+	if err != nil {
+		return "", err
+	}
+	defer unlock()
 	secret, err := json.Marshal(chatGPTSecret{ClientID: t.ClientID, RefreshToken: t.Refresh})
 	if err != nil {
 		return "", err
@@ -417,7 +427,7 @@ func (t *chatGPTTokens) Token(ctx context.Context) (string, error) {
 		return t.access, nil
 	}
 	// A refresh token works once: two processes must not use the same one.
-	unlock, err := t.store.lock(ctx, "chatgpt.lock")
+	unlock, err := t.store.lock(ctx, chatGPTLock)
 	if err != nil {
 		return "", err
 	}

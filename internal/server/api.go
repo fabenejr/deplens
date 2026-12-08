@@ -322,6 +322,9 @@ type ExplainRequest struct {
 type ExplainAIRequest struct {
 	Package     string `json:"package"`
 	PayloadHash string `json:"payloadHash"`
+	// Provider and Model are the ones the user was shown.
+	Provider string `json:"provider"`
+	Model    string `json:"model"`
 }
 
 // Excerpt is what a package's authors wrote about one version.
@@ -416,4 +419,92 @@ type Explanation struct {
 	Provider *AIProvider `json:"provider"`
 	// Report is a summary already made for this very payload, if any.
 	Report *AIReport `json:"report"`
+}
+
+// AIProviderInfo is one provider the user can choose, and what is saved for
+// it. Keys are never part of any response.
+type AIProviderInfo struct {
+	ID    string `json:"id"`
+	Label string `json:"label"`
+	// DefaultModel is empty when the user must name one.
+	DefaultModel string `json:"defaultModel,omitempty"`
+	// DefaultBaseURL is used when CustomURL is true and no URL is given.
+	DefaultBaseURL string `json:"defaultBaseUrl,omitempty"`
+	KeyURL         string `json:"keyUrl,omitempty"`
+	KeyOptional    bool   `json:"keyOptional"`
+	// TakesKey is false for providers that only sign in through the browser.
+	TakesKey  bool `json:"takesKey"`
+	CustomURL bool `json:"customUrl"`
+	// BrowserLogin is true when POST /api/ai/login works for it.
+	BrowserLogin bool `json:"browserLogin"`
+	// Saved is true when the user set it up.
+	Saved   bool   `json:"saved"`
+	Model   string `json:"model,omitempty"`
+	BaseURL string `json:"baseUrl,omitempty"`
+	// KeyStore says where the saved key or sign-in is.
+	KeyStore string `json:"keyStore,omitempty" tstype:"'keychain' | 'file'"`
+	// EnvKey names the environment variable whose key wins over a saved one.
+	EnvKey string `json:"envKey,omitempty"`
+}
+
+// AIOverride is a flag or environment variable that wins over what is saved.
+type AIOverride struct {
+	Source  string `json:"source"`
+	Setting string `json:"setting" tstype:"'provider' | 'model' | 'baseUrl'"`
+	Value   string `json:"value"`
+}
+
+// AISettings is returned by GET /api/ai and by the requests that change it.
+type AISettings struct {
+	Providers []AIProviderInfo `json:"providers"`
+	// Default is the saved choice; empty when there is none.
+	Default string `json:"default,omitempty"`
+	// Selected is the provider that overrides and the default resolve to.
+	Selected string `json:"selected,omitempty"`
+	// Active receives the summaries; absent when they are off.
+	Active *AIProvider `json:"active,omitempty"`
+	// Problem says why the selected provider cannot be used.
+	Problem   string       `json:"problem,omitempty"`
+	Overrides []AIOverride `json:"overrides"`
+	ConfigDir string       `json:"configDir"`
+	// Warning is about the request that was just made.
+	Warning string  `json:"warning,omitempty"`
+	Login   AILogin `json:"login"`
+}
+
+// AISaveRequest saves a provider and makes it the default. An empty key
+// keeps the saved one, only while the server URL stays the same.
+type AISaveRequest struct {
+	Provider string `json:"provider"`
+	Model    string `json:"model"`
+	BaseURL  string `json:"baseUrl"`
+	Key      string `json:"key"`
+}
+
+// AIProviderRequest names the provider to use, test or sign out of.
+type AIProviderRequest struct {
+	Provider string `json:"provider"`
+}
+
+// AITestResult says that a provider answered one tiny request.
+type AITestResult struct {
+	Name  string `json:"name"`
+	Model string `json:"model"`
+}
+
+// AILoginRequest starts a sign-in through the browser.
+type AILoginRequest struct {
+	Provider string `json:"provider"`
+	Model    string `json:"model"`
+	// NewAccount registers again with ChatGPT, to use another account.
+	NewAccount bool `json:"newAccount"`
+}
+
+// AILogin is the browser sign-in in progress, or how the last one ended.
+type AILogin struct {
+	Status   string `json:"status" tstype:"'none' | 'waiting' | 'done' | 'error'"`
+	Provider string `json:"provider,omitempty"`
+	// URL is the sign-in page, while it is waited for.
+	URL   string `json:"url,omitempty"`
+	Error string `json:"error,omitempty"`
 }

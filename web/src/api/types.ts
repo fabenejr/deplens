@@ -397,6 +397,11 @@ export interface ExplainRequest {
 export interface ExplainAIRequest {
   package: string;
   payloadHash: string;
+  /**
+   * Provider and Model are the ones the user was shown.
+   */
+  provider: string;
+  model: string;
 }
 /**
  * Excerpt is what a package's authors wrote about one version.
@@ -510,4 +515,128 @@ export interface Explanation {
    * Report is a summary already made for this very payload, if any.
    */
   report?: AIReport;
+}
+/**
+ * AIProviderInfo is one provider the user can choose, and what is saved for
+ * it. Keys are never part of any response.
+ */
+export interface AIProviderInfo {
+  id: string;
+  label: string;
+  /**
+   * DefaultModel is empty when the user must name one.
+   */
+  defaultModel?: string;
+  /**
+   * DefaultBaseURL is used when CustomURL is true and no URL is given.
+   */
+  defaultBaseUrl?: string;
+  keyUrl?: string;
+  keyOptional: boolean;
+  /**
+   * TakesKey is false for providers that only sign in through the browser.
+   */
+  takesKey: boolean;
+  customUrl: boolean;
+  /**
+   * BrowserLogin is true when POST /api/ai/login works for it.
+   */
+  browserLogin: boolean;
+  /**
+   * Saved is true when the user set it up.
+   */
+  saved: boolean;
+  model?: string;
+  baseUrl?: string;
+  /**
+   * KeyStore says where the saved key or sign-in is.
+   */
+  keyStore?: 'keychain' | 'file';
+  /**
+   * EnvKey names the environment variable whose key wins over a saved one.
+   */
+  envKey?: string;
+}
+/**
+ * AIOverride is a flag or environment variable that wins over what is saved.
+ */
+export interface AIOverride {
+  source: string;
+  setting: 'provider' | 'model' | 'baseUrl';
+  value: string;
+}
+/**
+ * AISettings is returned by GET /api/ai and by the requests that change it.
+ */
+export interface AISettings {
+  providers: AIProviderInfo[];
+  /**
+   * Default is the saved choice; empty when there is none.
+   */
+  default?: string;
+  /**
+   * Selected is the provider that overrides and the default resolve to.
+   */
+  selected?: string;
+  /**
+   * Active receives the summaries; absent when they are off.
+   */
+  active?: AIProvider;
+  /**
+   * Problem says why the selected provider cannot be used.
+   */
+  problem?: string;
+  overrides: AIOverride[];
+  configDir: string;
+  /**
+   * Warning is about the request that was just made.
+   */
+  warning?: string;
+  login: AILogin;
+}
+/**
+ * AISaveRequest saves a provider and makes it the default. An empty key
+ * keeps the saved one, only while the server URL stays the same.
+ */
+export interface AISaveRequest {
+  provider: string;
+  model: string;
+  baseUrl: string;
+  key: string;
+}
+/**
+ * AIProviderRequest names the provider to use, test or sign out of.
+ */
+export interface AIProviderRequest {
+  provider: string;
+}
+/**
+ * AITestResult says that a provider answered one tiny request.
+ */
+export interface AITestResult {
+  name: string;
+  model: string;
+}
+/**
+ * AILoginRequest starts a sign-in through the browser.
+ */
+export interface AILoginRequest {
+  provider: string;
+  model: string;
+  /**
+   * NewAccount registers again with ChatGPT, to use another account.
+   */
+  newAccount: boolean;
+}
+/**
+ * AILogin is the browser sign-in in progress, or how the last one ended.
+ */
+export interface AILogin {
+  status: 'none' | 'waiting' | 'done' | 'error';
+  provider?: string;
+  /**
+   * URL is the sign-in page, while it is waited for.
+   */
+  url?: string;
+  error?: string;
 }

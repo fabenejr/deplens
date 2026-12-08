@@ -24,4 +24,4 @@ deplens reads projects you may not trust, runs a local web server and can store 
 
 - code execution or file writes caused by analyzing a project ([ADR-0016](docs/adr/0016-planning-and-applying-changes.md))
 - access to the local server without its token, or from another origin ([ADR-0014](docs/adr/0014-local-server-security-and-embedded-ui.md))
-- leaked API keys, or data sent to a provider beyond what you were shown ([ADR-0018](docs/adr/0018-ai-providers-and-credentials.md))
+- leaked API keys, or data sent to a provider beyond what you were shown ([ADR-0018](docs/adr/0018-ai-providers-and-credentials.md), [ADR-0021](docs/adr/0021-ai-settings-in-the-web-ui.md))

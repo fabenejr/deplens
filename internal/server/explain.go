@@ -8,18 +8,16 @@ import (
 	"sort"
 	"time"
 
-	"github.com/fabenejr/deplens/internal/ai"
 	"github.com/fabenejr/deplens/internal/explain"
 	"github.com/fabenejr/deplens/internal/graph"
 	"github.com/fabenejr/deplens/internal/planner"
 	"github.com/fabenejr/deplens/internal/registry"
 )
 
-// ExplainConfig enables explaining the packages of a plan (ADR-0017).
+// ExplainConfig enables explaining the packages of a plan (ADR-0017). Who
+// summarizes the evidence is set apart, with EnableAI or SetProvider.
 type ExplainConfig struct {
 	Sources explain.Sources
-	// Provider is nil when the user configured none.
-	Provider ai.Provider
 }
 
 // explainWriteTime bounds an explain response: registry, GitHub and the
@@ -157,7 +155,7 @@ func (s *Server) explainPlan(w http.ResponseWriter, r *http.Request) {
 	s.plans.mu.Unlock()
 
 	out := Explanation{Evidence: evidenceView(ev), Payload: AIPayload(x.payload)}
-	if p := cfg.Provider; p != nil {
+	if p := s.currentProvider(); p != nil {
 		out.Provider = &AIProvider{Name: p.Name(), Model: p.Model()}
 		if rep := explain.Cached(p, ev, cfg.Sources.Cache); rep != nil {
 			v := reportView(rep)
@@ -179,8 +177,15 @@ func (s *Server) explainAI(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	cfg := s.plans.cfg.Explain
-	if cfg.Provider == nil {
-		writeError(w, http.StatusServiceUnavailable, "no AI provider is configured: run `deplens auth login` and start deplens again")
+	provider := s.currentProvider()
+	if provider == nil {
+		writeError(w, http.StatusServiceUnavailable, "no AI provider is configured: set one up in the AI settings")
+		return
+	}
+	// The user agreed to send to the provider they were shown, not to
+	// whichever one is selected by now.
+	if req.Provider != provider.Name() || req.Model != provider.Model() {
+		writeError(w, http.StatusConflict, "the AI provider changed since the evidence was shown; look it up again")
 		return
 	}
 	s.plans.mu.Lock()
@@ -198,7 +203,7 @@ func (s *Server) explainAI(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(explainWriteTime))
-	rep, err := explain.Run(r.Context(), cfg.Provider, x.evidence, cfg.Sources.Cache)
+	rep, err := explain.Run(r.Context(), provider, x.evidence, cfg.Sources.Cache)
 	if err != nil {
 		writeExplainError(w, err)
 		return

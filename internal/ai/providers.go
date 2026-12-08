@@ -1,6 +1,7 @@
 package ai
 
 import (
+	"errors"
 	"fmt"
 	"net"
 	"net/url"
@@ -143,7 +144,8 @@ func checkBaseURL(base string, hasKey bool) (host string, err error) {
 	u, err := url.Parse(base)
 	if err != nil || u.Host == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" ||
 		(u.Scheme != "https" && u.Scheme != "http") {
-		return "", fmt.Errorf("%q is not a server URL such as https://host/v1", base)
+		// The text is not echoed: it may carry a password or a key.
+		return "", errors.New("that is not a server URL such as https://host/v1")
 	}
 	if u.Scheme == "http" && hasKey && !loopback(u.Host) {
 		return "", fmt.Errorf("refusing to send a key over plain http to %s; use https", u.Host)

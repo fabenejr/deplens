@@ -72,7 +72,7 @@ func (c *claude) Generate(ctx context.Context, req Request) (string, error) {
 	if err != nil {
 		var apiErr *anthropic.Error
 		if errors.As(err, &apiErr) {
-			return "", scrub(fmt.Errorf("anthropic answered %d: %s", apiErr.StatusCode, clip(errorMessage([]byte(apiErr.RawJSON())))), c.key)
+			return "", scrub(fmt.Errorf("anthropic answered %d: %s", apiErr.StatusCode, clip(redact(errorMessage([]byte(apiErr.RawJSON())), c.key))), c.key)
 		}
 		return "", scrub(fmt.Errorf("calling Anthropic: %w", err), c.key)
 	}
