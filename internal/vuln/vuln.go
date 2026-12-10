@@ -211,7 +211,7 @@ func CommonFix(as []Advisory, version string, compare func(a, b string) int) str
 	for _, c := range candidates {
 		if !slices.ContainsFunc(as, func(a Advisory) bool {
 			fixed, known := a.FixedAt(c, compare)
-			return a.Fixed != "" && !(fixed && known)
+			return a.Fixed != "" && (!fixed || !known)
 		}) {
 			return c
 		}
