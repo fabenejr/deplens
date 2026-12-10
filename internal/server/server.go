@@ -42,6 +42,9 @@ type Server struct {
 
 	watchMu sync.Mutex
 	watch   *watcher // nil until EnableReload
+
+	// embed lets the VS Code editor show the UI in a panel (ADR-0026).
+	embed bool
 }
 
 // state is what the read endpoints serve. It is replaced as a whole when the
@@ -80,6 +83,11 @@ func New(eco ecosystem.Ecosystem, g *model.Graph, code *refs.Index, root string,
 // the URL fragment, which is never sent to servers or written to logs.
 func (s *Server) Token() string { return s.token }
 
+// AllowEmbedding lets the UI be framed by the VS Code editor, whose documents
+// use the vscode-webview: and vscode-file: schemes that no web page can have.
+// Every other page still cannot frame it (ADR-0026). Call it before Handler.
+func (s *Server) AllowEmbedding() { s.embed = true }
+
 // Handler returns the HTTP handler with all security middleware applied.
 func (s *Server) Handler() http.Handler {
 	api := http.NewServeMux()
@@ -114,7 +122,7 @@ func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.Handle("/api/", s.requireToken(s.reloadChanged(api)))
 	mux.Handle("/", s.static())
-	return securityHeaders(loopbackHostOnly(mux))
+	return securityHeaders(s.embed, loopbackHostOnly(mux))
 }
 
 func (s *Server) version(w http.ResponseWriter, _ *http.Request) {
@@ -171,10 +179,20 @@ func loopbackHostOnly(next http.Handler) http.Handler {
 	})
 }
 
-func securityHeaders(next http.Handler) http.Handler {
+// frameAncestors is who may frame the UI: nobody, or with embed only the
+// documents of the VS Code editor (ADR-0026).
+func frameAncestors(embed bool) string {
+	if embed {
+		return "vscode-webview: vscode-file:"
+	}
+	return "'none'"
+}
+
+func securityHeaders(embed bool, next http.Handler) http.Handler {
+	csp := "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors " + frameAncestors(embed) + "; base-uri 'none'; form-action 'none'"
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		h := w.Header()
-		h.Set("Content-Security-Policy", "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
+		h.Set("Content-Security-Policy", csp)
 		h.Set("X-Content-Type-Options", "nosniff")
 		h.Set("Referrer-Policy", "no-referrer")
 		h.Set("Cache-Control", "no-store")

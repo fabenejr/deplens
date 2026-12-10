@@ -133,7 +133,7 @@ If you only want the terminal commands, `go build -o bin/ ./cmd/deplens` is enou
 4. **Preview a change** (Node.js). Choose update, remove, replace or align. Nothing is written until you apply it.
 5. **Apply it, then install.** deplens commits the change on a new git branch. Running `install` is up to you.
 
-`deplens` with no command is the same as `deplens ui`. The `ui` command also takes `-port`, `-no-open` (don't open the browser), `-no-code` (skip reading your source files), `-provider` and `-model`. When the lockfile changes, the next request sees it; reload the page to show it. Programs that start deplens use `-json`, described in [ADR-0025](docs/adr/0025-contract-for-other-clients.md).
+`deplens` with no command is the same as `deplens ui`. The `ui` command also takes `-port`, `-no-open` (don't open the browser), `-no-code` (skip reading your source files), `-embed` (let the VS Code editor show the UI in a panel), `-provider` and `-model`. When the lockfile changes, the next request sees it; reload the page to show it. Programs that start deplens use `-json`, described in [ADR-0025](docs/adr/0025-contract-for-other-clients.md).
 
 ## The web UI
 

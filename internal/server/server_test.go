@@ -230,3 +230,22 @@ func TestInstalledPackages(t *testing.T) {
 		t.Errorf("transitive = %d of %d", transitive, len(all))
 	}
 }
+
+func TestEmbeddingAllowsOnlyTheEditor(t *testing.T) {
+	s := newTestServer(t)
+	if csp := do(t, s, "GET", "/", "127.0.0.1:4000", "").Header().Get("Content-Security-Policy"); !strings.Contains(csp, "frame-ancestors 'none';") {
+		t.Fatalf("framing must be refused by default: %q", csp)
+	}
+
+	s = newTestServer(t)
+	s.AllowEmbedding()
+	for _, target := range []string{"/", "/api/overview"} {
+		csp := do(t, s, "GET", target, "127.0.0.1:4000", "Bearer "+s.Token()).Header().Get("Content-Security-Policy")
+		if !strings.Contains(csp, "frame-ancestors vscode-webview: vscode-file:;") {
+			t.Errorf("%s: CSP = %q, want only the editor as frame ancestor", target, csp)
+		}
+		if strings.Contains(csp, "frame-ancestors *") || strings.Contains(csp, "http:") || strings.Contains(csp, "https:") {
+			t.Errorf("%s: CSP lets web pages frame the UI: %q", target, csp)
+		}
+	}
+}

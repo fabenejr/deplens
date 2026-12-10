@@ -48,6 +48,7 @@ func runUI(args []string, stdout, stderr io.Writer) int {
 	port := fs.Int("port", 0, "port to listen on (0 picks a free one)")
 	noOpen := fs.Bool("no-open", false, "do not open the browser")
 	noCode := fs.Bool("no-code", false, "skip scanning source files for imports")
+	embed := fs.Bool("embed", false, "let the VS Code editor show the UI in a panel; other pages still cannot frame it")
 	jsonOut := fs.Bool("json", false, "print the address, session token and API version as one JSON line on stdout, for programs; messages go to stderr")
 	provider := fs.String("provider", "", "AI provider for summaries (see deplens auth)")
 	modelName := fs.String("model", "", "AI model")
@@ -101,6 +102,9 @@ func runUI(args []string, stdout, stderr io.Writer) int {
 		return exitProblems
 	}
 	srv.Version = Version
+	if *embed {
+		srv.AllowEmbedding()
+	}
 	srv.EnableReload(server.ReloadConfig{
 		Load:      func() (*model.Graph, error) { return eco.Load(root) },
 		Lockfiles: eco.Lockfiles(),
