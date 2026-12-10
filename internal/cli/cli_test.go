@@ -171,3 +171,10 @@ func TestVulnSourceFlag(t *testing.T) {
 		}
 	}
 }
+
+func TestMCPRejectsUnknownVulnSource(t *testing.T) {
+	var errOut bytes.Buffer
+	if code := runMCP([]string{"-dir", "../lockfile/pnpm/testdata/workspace", "-vuln-source", "nvd"}, &errOut); code != exitUsage {
+		t.Fatalf("exit %d, stderr %q", code, errOut.String())
+	}
+}

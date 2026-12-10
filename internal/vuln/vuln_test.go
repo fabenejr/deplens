@@ -315,3 +315,81 @@ func TestMergeAliases(t *testing.T) {
 		t.Fatalf("merged = %+v", got)
 	}
 }
+
+func TestSnykDoesNotCallUntestedPackagesClean(t *testing.T) {
+	answer := func(out string) *Snyk {
+		return &Snyk{Path: "snyk", Run: func(context.Context, string, string, ...string) ([]byte, int, error) {
+			return []byte(out), 0, nil
+		}}
+	}
+	nested := `[{"ok":true,"packageManager":"npm","displayTargetFile":"tools/package-lock.json","vulnerabilities":[]}]`
+	rep, err := answer(nested).Check(context.Background(), request())
+	if err != nil || rep.Status != StatusPartial || rep.Checked != 0 || rep.Unchecked != 3 {
+		t.Fatalf("nested only: %+v, %v", rep, err)
+	}
+	failed := `[{"ok":true,"packageManager":"npm","displayTargetFile":"package-lock.json"},{"ok":false,"error":"boom"}]`
+	if rep, err := answer(failed).Check(context.Background(), request()); err != nil || rep.Status != StatusPartial {
+		t.Fatalf("failed sub-project: %+v, %v", rep, err)
+	}
+	other := `{"ok":true,"packageManager":"pip","displayTargetFile":"requirements.txt"}`
+	if _, err := answer(other).Check(context.Background(), request()); err == nil {
+		t.Fatal("another ecosystem counted")
+	}
+	req := request()
+	req.Ecosystem = "rust"
+	if _, err := answer(nested).Check(context.Background(), req); err == nil {
+		t.Fatal("Cargo accepted")
+	}
+}
+
+func TestFixedAtAndCommonFix(t *testing.T) {
+	snyk := Advisory{Fixed: "1.2.6", FixedIn: []string{"1.2.6", "2.0.4"}}
+	for v, want := range map[string][2]bool{"1.2.0": {false, true}, "2.0.1": {false, false}, "2.0.4": {true, true}, "3.0.0": {true, true}} {
+		if fixed, known := snyk.FixedAt(v, compare); fixed != want[0] || known != want[1] {
+			t.Errorf("FixedAt(%s) = %v, %v", v, fixed, known)
+		}
+	}
+	a := Advisory{Fixed: "2.0.0", Ranges: []Range{{Introduced: "0", Fixed: "2.0.0"}}}
+	b := Advisory{Fixed: "1.5.0", Ranges: []Range{{Introduced: "0", Fixed: "1.5.0"}, {Introduced: "2.0.0", Fixed: "2.3.0"}}}
+	if got := CommonFix([]Advisory{a, b}, "1.0.0", compare); got != "2.3.0" {
+		t.Fatalf("CommonFix = %q", got)
+	}
+}
+
+func TestOSVStaleCacheIsReported(t *testing.T) {
+	var batches atomic.Int32
+	srv := fakeOSV(t, &batches)
+	defer srv.Close()
+	dir := t.TempDir()
+	o := &OSV{BaseURL: srv.URL, Client: srv.Client(), Cache: cache.New(dir)}
+	if _, err := o.Check(context.Background(), request()); err != nil {
+		t.Fatal(err)
+	}
+	expire(t, filepath.Join(dir, "vuln-osv-query"))
+	o.BaseURL = "http://127.0.0.1:0"
+	rep, err := o.Check(context.Background(), request())
+	if err != nil || rep.Status != StatusPartial || rep.Stale != 3 || rep.Unchecked != 0 || !strings.Contains(rep.Error, "2020-01-02") {
+		t.Fatalf("report = %+v, %v", rep, err)
+	}
+}
+
+// expire dates every cache entry in dir back to 2020.
+func expire(t *testing.T, dir string) {
+	t.Helper()
+	files, err := filepath.Glob(filepath.Join(dir, "*.json"))
+	if err != nil || len(files) == 0 {
+		t.Fatalf("no cache entries: %v", err)
+	}
+	for _, f := range files {
+		var e map[string]any
+		b, err := os.ReadFile(f)
+		if err != nil || json.Unmarshal(b, &e) != nil {
+			t.Fatal("bad entry")
+		}
+		e["stored"] = "2020-01-02T00:00:00Z"
+		b, _ = json.Marshal(e)
+		if err := os.WriteFile(f, b, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+}

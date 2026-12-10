@@ -190,7 +190,7 @@ export interface VulnerableItem {
   severity: 'critical' | 'high' | 'medium' | 'low' | 'unknown';
   advisories: VulnAdvisory[];
   /**
-   * Fixed is the lowest version that fixes every advisory with a known
+   * Fixed is the lowest known version free of every advisory that has a
    * fix; FixesAll is false when some advisory has none.
    */
   fixed?: string;
@@ -229,6 +229,11 @@ export interface VulnerabilityReport {
    */
   checked: number /* int */;
   unchecked: number /* int */;
+  /**
+   * Stale counts the checked versions answered from an expired cache
+   * because the source could not be reached.
+   */
+  stale?: number /* int */;
   items: VulnerableItem[];
 }
 /**

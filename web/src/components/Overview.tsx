@@ -15,8 +15,15 @@ function plural(n: number, one: string, many: string) {
 /** The landing view shows what is installed, then what is wrong with it (ADR-0009). */
 export function Overview({ overview }: { overview: OverviewData }) {
   const c = overview.counts
+  // The overview is read once, usually while the check still runs: the live
+  // report says what to show.
+  const source = overview.vulnerabilities.source
+  const { report, error } = useVulnerabilities(source !== 'off')
+  const status = source === 'off' ? 'off' : error ? 'error' : (report?.status ?? overview.vulnerabilities.status)
+  const vulnerable = report && report.status !== 'checking' ? report.items.length : c.vulnerable
+  const unchecked = status === 'checking' ? 'Checking for vulnerabilities…' : status !== 'off' && status !== 'ok' ? 'Vulnerabilities not fully checked.' : null
   const findings = [
-    { id: 'vulnerable', count: c.vulnerable, label: 'Vulnerable packages' },
+    { id: 'vulnerable', count: vulnerable, label: 'Vulnerable packages' },
     { id: 'peers', count: c.peers, label: 'Broken peers' },
     { id: 'undeclared', count: c.undeclared, label: 'Undeclared imports' },
     { id: 'drift', count: c.drift, label: 'Version drift' },
@@ -31,7 +38,7 @@ export function Overview({ overview }: { overview: OverviewData }) {
       <InstallMap overview={overview} />
       <div className="page findings">
         <nav className="findings-index" aria-label="Findings">
-          <h2>{findings.length === 0 ? 'Nothing needs attention.' : 'Needs attention'}</h2>
+          <h2>{findings.length > 0 ? 'Needs attention' : (unchecked ?? 'Nothing needs attention.')}</h2>
           {findings.length > 0 && (
             <ul>
               {findings.map((f) => (
@@ -47,7 +54,7 @@ export function Overview({ overview }: { overview: OverviewData }) {
         </nav>
         <div className="findings-list">
           {findings.length === 0 && <p className="muted">No {clean} or duplicates. Search for a package to see why it is installed.</p>}
-          {overview.vulnerabilities.source !== 'off' && (c.vulnerable !== 0 || overview.vulnerabilities.status !== 'ok') && <VulnerableSection />}
+          {status !== 'off' && (vulnerable !== 0 || status !== 'ok') && <VulnerableSection report={report} error={error} />}
           {c.peers > 0 && <PeersSection />}
           {c.undeclared > 0 && <UndeclaredSection />}
           {c.drift > 0 && <DriftSection />}
@@ -264,10 +271,11 @@ const severityOrder = ['critical', 'high', 'medium', 'low', 'unknown'] as const
 const sourceName = { osv: 'OSV.dev', snyk: 'Snyk', off: '' } as const
 
 /** Polls GET /api/vulnerabilities while the check runs in the background. */
-function useVulnerabilities(): { report: VulnerabilityReport | null; error: ApiError | null } {
+function useVulnerabilities(enabled: boolean): { report: VulnerabilityReport | null; error: ApiError | null } {
   const [report, setReport] = useState<VulnerabilityReport | null>(null)
   const [error, setError] = useState<ApiError | null>(null)
   useEffect(() => {
+    if (!enabled) return
     let live = true
     let timer: number | undefined
     const load = () => {
@@ -284,12 +292,11 @@ function useVulnerabilities(): { report: VulnerabilityReport | null; error: ApiE
       live = false
       window.clearTimeout(timer)
     }
-  }, [])
+  }, [enabled])
   return { report, error }
 }
 
-function VulnerableSection() {
-  const { report, error } = useVulnerabilities()
+function VulnerableSection({ report, error }: ReturnType<typeof useVulnerabilities>) {
   const { operations } = useEcosystem().capabilities
   const plan = usePlanStart()
   const from = report ? sourceName[report.source] : 'OSV.dev'
@@ -307,10 +314,10 @@ function VulnerableSection() {
       {(report?.status === 'offline' || report?.status === 'error') && <p className="vuln-note">Not checked: {report.error || `${from} could not be reached`}.</p>}
       {report?.status === 'partial' && (
         <p className="vuln-note">
-          {plural(report.unchecked, 'package version was', 'package versions were')} not checked: {report.error}
+          {report.unchecked > 0 ? `${plural(report.unchecked, 'package version was', 'package versions were')} not checked` : 'The check is incomplete'}: {report.error}
         </p>
       )}
-      {report && report.status !== 'checking' && report.items.length === 0 && report.status !== 'offline' && report.status !== 'error' && (
+      {report && report.status !== 'checking' && report.items.length === 0 && report.checked > 0 && report.status !== 'offline' && report.status !== 'error' && (
         <p className="muted">No known vulnerabilities in {plural(report.checked, 'package version', 'package versions')}.</p>
       )}
       {report && report.items.length > 0 && (

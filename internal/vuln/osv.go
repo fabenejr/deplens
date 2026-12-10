@@ -145,11 +145,19 @@ func (o *OSV) Check(ctx context.Context, req Request) (*Report, error) {
 			_ = o.Cache.Put("vuln-osv-query", queryKey(eco, pkgs[i]), got[j])
 		}
 	}
+	var oldest time.Time
 	if netErr != nil {
-		// Offline: fall back to whatever was cached, however old.
+		// Offline: fall back to whatever was cached, however old, and say so.
 		for _, i := range missing {
-			if !known[i] && o.Cache.Get("vuln-osv-query", queryKey(eco, pkgs[i]), 0, &refs[i]) {
+			if known[i] {
+				continue
+			}
+			if stored, ok := o.Cache.GetStored("vuln-osv-query", queryKey(eco, pkgs[i]), 0, &refs[i]); ok {
 				known[i] = true
+				rep.Stale++
+				if oldest.IsZero() || stored.Before(oldest) {
+					oldest = stored
+				}
 			}
 		}
 	}
@@ -186,15 +194,18 @@ func (o *OSV) Check(ctx context.Context, req Request) (*Report, error) {
 	sortFindings(rep.Findings, req.Compare)
 
 	switch {
-	case rep.Unchecked == 0:
+	case rep.Unchecked == 0 && rep.Stale == 0:
 		rep.Status = StatusOK
 	case rep.Checked == 0:
 		rep.Status = StatusOffline
 	default:
 		rep.Status = StatusPartial
 	}
-	if netErr != nil && rep.Unchecked > 0 {
+	if netErr != nil && (rep.Unchecked > 0 || rep.Stale > 0) {
 		rep.Error = "OSV.dev could not be reached: " + netErr.Error()
+		if rep.Stale > 0 {
+			rep.Error += fmt.Sprintf("; %d package version(s) were answered from a cache saved as early as %s", rep.Stale, oldest.UTC().Format("2006-01-02 15:04 UTC"))
+		}
 	}
 	return rep, nil
 }

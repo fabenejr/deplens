@@ -24,13 +24,13 @@ func vulnSourceFlag(fs *flag.FlagSet) *string {
 }
 
 // newVulnSource checks the flag's value and returns the source; nil for off.
-func newVulnSource(ctx context.Context, value string, stderr io.Writer) (vuln.Source, bool) {
+func newVulnSource(ctx context.Context, value, ecosystem string, stderr io.Writer) (vuln.Source, bool) {
 	choice, err := vuln.ParseSource(value)
 	if err != nil {
 		fmt.Fprintf(stderr, "deplens: %v\n", err)
 		return nil, false
 	}
-	return vuln.Select(ctx, choice, cache.Default(), "deplens/"+Version), true
+	return vuln.Select(ctx, choice, ecosystem, cache.Default(), "deplens/"+Version), true
 }
 
 func runVulns(args []string, stdout, stderr io.Writer) int {
@@ -48,7 +48,7 @@ func runVulns(args []string, stdout, stderr io.Writer) int {
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
-	src, ok := newVulnSource(ctx, *source, stderr)
+	src, ok := newVulnSource(ctx, *source, eco.Info().ID, stderr)
 	if !ok {
 		return exitUsage
 	}
@@ -67,6 +67,10 @@ func runVulns(args []string, stdout, stderr io.Writer) int {
 	}
 	srv.EnableVulnerabilities(server.VulnConfig{Source: src})
 	rep := srv.Vulnerabilities(ctx)
+	if rep.Status == "checking" {
+		fmt.Fprintln(stderr, "deplens: interrupted before the check finished")
+		return exitProblems
+	}
 	if rep.Status == "error" || rep.Status == "offline" {
 		fmt.Fprintf(stderr, "deplens: %s\n", rep.Error)
 		if *f.asJSON {
@@ -74,12 +78,17 @@ func runVulns(args []string, stdout, stderr io.Writer) int {
 		}
 		return exitProblems
 	}
-	return finish(f, stdout, stderr, rep, len(rep.Items), func() { printVulns(stdout, rep) })
+	code = finish(f, stdout, stderr, rep, len(rep.Items), func() { printVulns(stdout, rep) })
+	if code == exitOK && *f.check && rep.Status != "ok" {
+		fmt.Fprintf(stderr, "deplens: -check: the check was incomplete: %s\n", rep.Error)
+		return exitProblems
+	}
+	return code
 }
 
 func printVulns(w io.Writer, rep server.VulnerabilityReport) {
 	from := map[string]string{"osv": "OSV.dev", "snyk": "Snyk"}[rep.Source]
-	if len(rep.Items) == 0 {
+	if len(rep.Items) == 0 && rep.Checked > 0 {
 		fmt.Fprintf(w, "No known vulnerabilities in %d checked package version(s) (source: %s).\n", rep.Checked, from)
 	}
 	for _, it := range rep.Items {
@@ -110,7 +119,10 @@ func printVulns(w io.Writer, rep server.VulnerabilityReport) {
 	if len(rep.Items) > 0 {
 		fmt.Fprintf(w, "\n%d vulnerable package version(s) out of %d checked (source: %s)\n", len(rep.Items), rep.Checked, from)
 	}
-	if rep.Unchecked > 0 {
+	switch {
+	case rep.Unchecked > 0:
 		fmt.Fprintf(w, "%d package version(s) not checked: %s\n", rep.Unchecked, rep.Error)
+	case rep.Status != "ok":
+		fmt.Fprintf(w, "Incomplete check: %s\n", rep.Error)
 	}
 }

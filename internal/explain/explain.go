@@ -83,14 +83,10 @@ type Advisory struct {
 
 // AdvisoryOf turns a vulnerability of the installed version into evidence,
 // saying whether to fixes it: from its affected ranges when the source gave
-// them, else from its first fixed version.
+// them, else from its fixed versions.
 func AdvisoryOf(a vuln.Advisory, to string, compare func(a, b string) int) Advisory {
 	x := Advisory{ID: a.ID, Aliases: a.Aliases, Severity: string(a.Severity), Summary: a.Summary, Details: a.Details, Fixed: a.Fixed}
-	if affected, known := a.Affects(to, compare); known {
-		x.FixedByUpgrade, x.Known = !affected, true
-	} else if a.Fixed != "" {
-		x.FixedByUpgrade, x.Known = compare(to, a.Fixed) >= 0, true
-	}
+	x.FixedByUpgrade, x.Known = a.FixedAt(to, compare)
 	return x
 }
 

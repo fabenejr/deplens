@@ -1,6 +1,8 @@
 [
   {
     "ok": false,
+    "packageManager": "npm",
+    "displayTargetFile": "package-lock.json",
     "vulnerabilities": [
       {
         "id": "SNYK-JS-LODASH-1040724",
@@ -33,5 +35,5 @@
       }
     ]
   },
-  {"ok": true, "vulnerabilities": []}
+  {"ok": true, "packageManager": "npm", "displayTargetFile": "tools/package-lock.json", "vulnerabilities": []}
 ]

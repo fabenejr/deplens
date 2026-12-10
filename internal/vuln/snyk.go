@@ -11,7 +11,13 @@ import (
 	"os/exec"
 	"strings"
 	"time"
+
+	"github.com/fabenejr/deplens/internal/childenv"
 )
+
+// snykWaitDelay is how long output is still read after the CLI is stopped:
+// on Windows, stopping the .cmd shim leaves node holding the pipe.
+const snykWaitDelay = 10 * time.Second
 
 // snykTimeout bounds one `snyk test`, which resolves the whole project.
 const snykTimeout = 5 * time.Minute
@@ -67,9 +73,13 @@ func (s *Snyk) Available(ctx context.Context) bool {
 
 // snykResult is the part of `snyk test --json` deplens reads.
 type snykResult struct {
-	OK              bool   `json:"ok"`
-	Error           string `json:"error"`
-	Vulnerabilities []struct {
+	OK    bool   `json:"ok"`
+	Error string `json:"error"`
+	// What was tested.
+	PackageManager    string `json:"packageManager"`
+	TargetFile        string `json:"targetFile"`
+	DisplayTargetFile string `json:"displayTargetFile"`
+	Vulnerabilities   []struct {
 		ID          string   `json:"id"`
 		Title       string   `json:"title"`
 		Description string   `json:"description"`
@@ -84,9 +94,37 @@ type snykResult struct {
 	} `json:"vulnerabilities"`
 }
 
+// snykSupports reports whether the Snyk CLI reads ecosystem's projects.
+func snykSupports(ecosystem string) bool { return ecosystem == "node" || ecosystem == "python" }
+
+// snykManagers maps the package manager of a Snyk result to an ecosystem.
+var snykManagers = map[string]string{
+	"npm": "node", "yarn": "node", "yarn-workspace": "node", "pnpm": "node",
+	"pip": "python", "pipenv": "python", "poetry": "python", "uv": "python",
+}
+
+// testedRootLockfile reports whether r tested the lockfile deplens reads,
+// which covers every package of the repository.
+func testedRootLockfile(r snykResult) bool {
+	file := r.DisplayTargetFile
+	if file == "" {
+		file = r.TargetFile
+	}
+	switch snykManagers[r.PackageManager] {
+	case "node":
+		return file == "package-lock.json" || file == "pnpm-lock.yaml" || file == "yarn.lock"
+	case "python":
+		return file == "uv.lock"
+	}
+	return false
+}
+
 // Check implements Source: it runs `snyk test --json --all-projects --dev`
 // in the repository and keeps the findings for the packages asked about.
 func (s *Snyk) Check(ctx context.Context, req Request) (*Report, error) {
+	if !snykSupports(req.Ecosystem) {
+		return nil, errors.New("Snyk: the Snyk CLI does not read this kind of project; use -vuln-source osv")
+	}
 	p, err := s.path()
 	if err != nil {
 		return nil, err
@@ -112,7 +150,26 @@ func (s *Snyk) Check(ctx context.Context, req Request) (*Report, error) {
 		}
 		return nil, errors.New("Snyk: " + shorten(msg, 300))
 	}
-	return snykReport(results, req), nil
+	var tested []snykResult
+	root, failed := false, false
+	for _, r := range results {
+		failed = failed || r.Error != ""
+		if r.Error == "" && snykManagers[r.PackageManager] == req.Ecosystem {
+			tested = append(tested, r)
+			root = root || testedRootLockfile(r)
+		}
+	}
+	if len(tested) == 0 {
+		return nil, errors.New("Snyk: it did not test any project of this kind here; use -vuln-source osv")
+	}
+	rep := snykReport(tested, req)
+	if !root || failed {
+		// Snyk does not list what it tested: only what it reported is known.
+		rep.Status = StatusPartial
+		rep.Unchecked, rep.Checked = rep.Checked-len(rep.Findings), len(rep.Findings)
+		rep.Error = "Snyk did not test the whole project, so the packages it did not report are not confirmed clean; use -vuln-source osv"
+	}
+	return rep, nil
 }
 
 // parseSnyk reads one result or, with --all-projects, a list of them.
@@ -171,6 +228,7 @@ func snykReport(results []snykResult, req Request) *Report {
 				Summary:  shorten(v.Title, 300),
 				Details:  shorten(v.Description, maxDetails),
 				Fixed:    FixedAbove(ranges, p.Version, req.Compare),
+				FixedIn:  v.FixedIn,
 				URL:      "https://security.snyk.io/vuln/" + url.PathEscape(v.ID),
 			}
 		}
@@ -202,12 +260,20 @@ func matchInstalled(pkgs []Package, ecosystem string, p Package) (Package, bool)
 func execRunner(ctx context.Context, dir, name string, args ...string) ([]byte, int, error) {
 	cmd := exec.CommandContext(ctx, name, args...)
 	cmd.Dir = dir
+	cmd.Env = childenv.Environ(childenv.NoCurrentDirSearch)
+	cmd.WaitDelay = snykWaitDelay
 	var out limitedBuffer
 	out.max = maxSnykOutput
 	cmd.Stdout = &out
 	// Snyk's progress and errors on stderr are dropped: they may name the
 	// organization, and the JSON on stdout carries the error message.
 	err := cmd.Run()
+	if ctx.Err() != nil {
+		return nil, -1, ctx.Err()
+	}
+	if errors.Is(err, exec.ErrWaitDelay) {
+		err = nil // the CLI succeeded; something it started kept the pipe open
+	}
 	var exit *exec.ExitError
 	if errors.As(err, &exit) {
 		return out.Bytes(), exit.ExitCode(), nil

@@ -122,7 +122,7 @@ func runExplain(args []string, stdout, stderr io.Writer) int {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
 	if req.From != "" && vuln.Supports(eco.Info().ID) {
-		vsrc, ok := newVulnSource(ctx, *vulnSource, stderr)
+		vsrc, ok := newVulnSource(ctx, *vulnSource, eco.Info().ID, stderr)
 		if !ok {
 			return exitUsage
 		}
@@ -338,13 +338,12 @@ func vulnsOf(ctx context.Context, src vuln.Source, eco, root string, req explain
 		return nil
 	}
 	rep, err := src.Check(ctx, vuln.Request{Root: root, Ecosystem: eco, Packages: []vuln.Package{{Name: req.Package, Version: req.From}}, Compare: compare})
-	switch {
-	case err != nil:
+	if err != nil {
 		fmt.Fprintf(stderr, "deplens: vulnerabilities not checked: %v\n", err)
 		return nil
-	case rep.Unchecked > 0:
-		fmt.Fprintf(stderr, "deplens: vulnerabilities not checked: %s\n", rep.Error)
-		return nil
+	}
+	if rep.Status != vuln.StatusOK {
+		fmt.Fprintf(stderr, "deplens: vulnerability check incomplete: %s\n", rep.Error)
 	}
 	var out []vuln.Advisory
 	for _, f := range rep.Findings {

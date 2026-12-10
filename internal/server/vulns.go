@@ -101,6 +101,7 @@ func (s *Server) checkVulns(ctx context.Context, src vuln.Source, st *state) (Vu
 		return out, nil
 	}
 	out.Status, out.Error, out.Checked, out.Unchecked = string(rep.Status), rep.Error, rep.Checked, rep.Unchecked
+	out.Stale = rep.Stale
 	findings := map[string][]vuln.Advisory{}
 	workspaces := g.Workspaces()
 	planOK := s.capabilities(g.Manager).Plan && slices.Contains(s.eco.Capabilities(g.Manager).Operations, "update")
@@ -113,13 +114,9 @@ func (s *Server) checkVulns(ctx context.Context, src vuln.Source, st *state) (Vu
 			item.Advisories = append(item.Advisories, VulnAdvisory{
 				ID: a.ID, Aliases: nonNil(a.Aliases), Severity: string(a.Severity), Summary: a.Summary, Details: a.Details, Fixed: a.Fixed, URL: a.URL,
 			})
-			switch {
-			case a.Fixed == "":
-				fixedAll = false
-			case item.Fixed == "" || g.CompareVersions(a.Fixed, item.Fixed) > 0:
-				item.Fixed = a.Fixed
-			}
+			fixedAll = fixedAll && a.Fixed != ""
 		}
+		item.Fixed = vuln.CommonFix(f.Advisories, f.Package.Version, g.CompareVersions)
 		item.FixesAll = fixedAll && item.Fixed != ""
 		// Workspaces and direct use, over every installed string of this release.
 		wsSet, via := map[string]bool{}, map[string]bool{}

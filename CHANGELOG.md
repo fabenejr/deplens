@@ -10,6 +10,10 @@ All notable changes to deplens are listed here. The format follows [Keep a Chang
 - Known vulnerabilities of installed packages, from OSV.dev by default (no account) or from your signed-in Snyk CLI with `-vuln-source snyk`. Only package names and versions are sent. The web UI shows "Vulnerable packages" with the advisories, the fixed version, the workspaces that use each package and a plan to update it; `deplens vulns` prints them and takes `-check`; the MCP tool `check_problems` takes `vulnerable`; and explaining an upgrade says whether it fixes them ([ADR-0027](docs/adr/0027-known-vulnerabilities.md)).
 - `GET /api/vulnerabilities`, `Overview.counts.vulnerable`, `Overview.vulnerabilities` and `Evidence.advisories` in the API, without a new API version.
 
+### Changed
+
+- Package managers, git and the Snyk CLI no longer receive the AI provider keys from the environment.
+
 ## 0.2.0 - 2026-12-08
 
 ### Added

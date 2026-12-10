@@ -90,3 +90,23 @@ func TestMCPRust(t *testing.T) {
 		}
 	}
 }
+
+func TestMCPVulnSourceOff(t *testing.T) {
+	ctx := context.Background()
+	serverSide, clientSide := mcp.NewInMemoryTransports()
+	if _, err := newMCPServer("../lockfile/cargo/testdata/workspace", rust.Ecosystem{}, "off").Connect(ctx, serverSide, nil); err != nil {
+		t.Fatal(err)
+	}
+	session, err := mcp.NewClient(&mcp.Implementation{Name: "test", Version: "1"}, nil).Connect(ctx, clientSide, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = session.Close() }()
+	res, err := session.CallTool(ctx, &mcp.CallToolParams{Name: "check_problems", Arguments: map[string]any{"kind": "vulnerable"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := res.Content[0].(*mcp.TextContent).Text; !res.IsError || !strings.Contains(got, "off") {
+		t.Fatalf("lookup was not off: %s", got)
+	}
+}

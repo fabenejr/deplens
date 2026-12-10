@@ -351,7 +351,7 @@ path-to-regexp@0.1.7  [high]  fixed in 0.1.13
   brought in by: express
 ```
 
-With `-vuln-source snyk`, deplens runs your own signed-in [Snyk CLI](https://docs.snyk.io/snyk-cli) (`snyk test --json`) instead; `auto` uses Snyk when it is signed in and OSV.dev otherwise; `off` turns the lookup off. The same flag works for `deplens ui`, `explain` and `mcp`. For code scanning, use Snyk's own editor extension: deplens only covers dependencies. In the web UI, a vulnerable direct dependency offers a plan that updates it to the fixed version, and explaining that upgrade tells the AI which advisories it fixes ([ADR-0027](docs/adr/0027-known-vulnerabilities.md)).
+With `-vuln-source snyk`, deplens runs your own signed-in [Snyk CLI](https://docs.snyk.io/snyk-cli) (`snyk test --json`) instead; `auto` uses Snyk when it is signed in and OSV.dev otherwise (always OSV.dev for Rust, which the Snyk CLI does not read); `off` turns the lookup off. `snyk test` may run the project's build tools, so use it only on projects you trust. With `-check`, `deplens vulns` also fails when the check was incomplete. The same flag works for `deplens ui`, `explain` and `mcp`. For code scanning, use Snyk's own editor extension: deplens only covers dependencies. In the web UI, a vulnerable direct dependency offers a plan that updates it to the fixed version, and explaining that upgrade tells the AI which advisories it fixes ([ADR-0027](docs/adr/0027-known-vulnerabilities.md)).
 
 ### Change dependencies safely
 

@@ -11,6 +11,8 @@ import (
 	"regexp"
 	"strings"
 	"time"
+
+	"github.com/fabenejr/deplens/internal/childenv"
 )
 
 // Errors that stop Apply before anything is written.
@@ -182,7 +184,7 @@ func (g git) run(ctx context.Context, args ...string) (string, error) {
 	full := append([]string{"-c", "core.fsmonitor=false", "-c", "core.quotePath=false"}, args...)
 	cmd := exec.CommandContext(ctx, "git", full...)
 	cmd.Dir = g.dir
-	cmd.Env = append(os.Environ(), "GIT_TERMINAL_PROMPT=0")
+	cmd.Env = childenv.Environ("GIT_TERMINAL_PROMPT=0")
 	var out, errOut bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &out, &errOut
 	if err := cmd.Run(); err != nil {

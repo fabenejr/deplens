@@ -49,26 +49,33 @@ func (d *Dir) file(ns, key string) string {
 // Get decodes the value stored under (ns, key) into v. maxAge <= 0 means the
 // entry never expires (for immutable things such as a published version).
 func (d *Dir) Get(ns, key string, maxAge time.Duration, v any) bool {
+	_, ok := d.GetStored(ns, key, maxAge, v)
+	return ok
+}
+
+// GetStored is Get that also says when the value was stored.
+func (d *Dir) GetStored(ns, key string, maxAge time.Duration, v any) (time.Time, bool) {
+	var none time.Time
 	if d == nil || d.path == "" {
-		return false
+		return none, false
 	}
 	f := d.file(ns, key)
 	info, err := os.Stat(f)
 	if err != nil || info.Size() > maxEntry {
-		return false
+		return none, false
 	}
 	b, err := os.ReadFile(f)
 	if err != nil {
-		return false
+		return none, false
 	}
 	var e entry
 	if json.Unmarshal(b, &e) != nil {
-		return false
+		return none, false
 	}
 	if maxAge > 0 && d.now().Sub(e.Stored) > maxAge {
-		return false
+		return none, false
 	}
-	return json.Unmarshal(e.Value, v) == nil
+	return e.Stored, json.Unmarshal(e.Value, v) == nil
 }
 
 // Put stores v under (ns, key). Failures are ignored by callers: a cache

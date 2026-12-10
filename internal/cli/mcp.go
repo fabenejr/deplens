@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -19,7 +20,7 @@ import (
 	"github.com/fabenejr/deplens/internal/vuln"
 )
 
-const mcpUsage = `usage: deplens mcp [-dir path] [-ecosystem id] [-vuln-source osv|snyk|auto]
+const mcpUsage = `usage: deplens mcp [-dir path] [-ecosystem id] [-vuln-source osv|snyk|auto|off]
 
 Serves deplens as an MCP server on standard input and output, so an assistant
 such as Claude Code, Claude Desktop, Codex, Gemini CLI, Cursor or VS Code can
@@ -37,7 +38,7 @@ Other apps take the same command in their MCP settings:
 flags:
   -dir string   repository root containing the lockfile (default ".")
   -ecosystem id read this ecosystem instead of the detected one
-  -vuln-source  where check_problems vulnerable looks: osv (default), snyk or auto
+  -vuln-source  where vulnerabilities come from: osv (default), snyk, auto or off
 `
 
 // maxToolText bounds one tool answer, so it fits in a model's context.
@@ -60,8 +61,10 @@ func runMCP(args []string, stderr io.Writer) int {
 	if code, ok := parseFlags(fs, args); !ok {
 		return code
 	}
-	if v, err := vuln.ParseSource(*vulnSource); err != nil || v == "off" {
-		*vulnSource = "osv"
+	source, err := vuln.ParseSource(*vulnSource)
+	if err != nil {
+		fmt.Fprintf(stderr, "deplens: %v\n", err)
+		return exitUsage
 	}
 	if fs.NArg() != 0 {
 		fmt.Fprint(stderr, mcpUsage)
@@ -79,7 +82,7 @@ func runMCP(args []string, stderr io.Writer) int {
 	defer stop()
 	// Standard output carries the protocol; everything else goes to stderr.
 	fmt.Fprintf(stderr, "deplens: MCP server for %s on standard input/output\n", root)
-	if err := newMCPServer(root, eco, *vulnSource).Run(ctx, &mcp.StdioTransport{}); err != nil && !errors.Is(err, context.Canceled) {
+	if err := newMCPServer(root, eco, source).Run(ctx, &mcp.StdioTransport{}); err != nil && !errors.Is(err, context.Canceled) {
 		fmt.Fprintf(stderr, "deplens: %v\n", err)
 		return exitProblems
 	}
@@ -92,7 +95,7 @@ type packageInput struct {
 }
 
 type problemsInput struct {
-	Kind string `json:"kind" jsonschema:"drift (workspaces on different versions), dupes (several installed versions), peers (unmet peer dependencies), undeclared (imports of packages not declared) or vulnerable (installed versions with known vulnerabilities, from OSV.dev)"`
+	Kind string `json:"kind" jsonschema:"drift (workspaces on different versions), dupes (several installed versions), peers (unmet peer dependencies), undeclared (imports of packages not declared) or vulnerable (installed versions with known vulnerabilities)"`
 }
 
 type upgradeInput struct {
@@ -140,6 +143,9 @@ func newMCPServer(root string, eco ecosystem.Ecosystem, vulnSource string) *mcp.
 			case "drift", "dupes", "peers", "undeclared":
 				return command(append(append([]string{in.Kind}, run...), "-json")...)
 			case "vulnerable", "vulns":
+				if vulnSource == "off" {
+					return nil, nil, errors.New("the vulnerability lookup is off (-vuln-source off)")
+				}
 				if !vuln.Supports(info.ID) {
 					return nil, nil, fmt.Errorf("vulnerabilities are not looked up for %s projects", info.Name)
 				}
@@ -155,7 +161,7 @@ func newMCPServer(root string, eco ecosystem.Ecosystem, vulnSource string) *mcp.
 		mcp.AddTool(s, &mcp.Tool{Name: "explain_upgrade", Annotations: readOnly,
 			Description: "Evidence of what changes between two versions of " + article(info.Package) + ": " + compared + "changelog excerpts. Reads the " + info.Registry + " and GitHub."},
 			func(_ context.Context, _ *mcp.CallToolRequest, in upgradeInput) (*mcp.CallToolResult, any, error) {
-				return upgradeTool(eco, run, in)
+				return upgradeTool(eco, append(slices.Clip(run), "-vuln-source", vulnSource), in)
 			})
 	}
 	return s

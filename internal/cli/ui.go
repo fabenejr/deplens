@@ -125,7 +125,7 @@ func runUI(args []string, stdout, stderr io.Writer) int {
 	srv.EnablePlanning(server.PlanConfig{Files: files, Explain: explainCfg})
 	// Checked in the background: the page and the API answer meanwhile.
 	if vuln.Supports(eco.Info().ID) {
-		src, _ := newVulnSource(context.Background(), *vulnSource, stderr)
+		src, _ := newVulnSource(context.Background(), *vulnSource, eco.Info().ID, stderr)
 		srv.EnableVulnerabilities(server.VulnConfig{Source: src})
 		if src != nil {
 			fmt.Fprintf(info, "vulnerabilities: checked with %s (package names and versions only)\n", map[string]string{"osv": "OSV.dev", "snyk": "your Snyk CLI"}[src.Name()])

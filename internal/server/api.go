@@ -142,7 +142,7 @@ type VulnerableItem struct {
 	// Severity is the worst of its advisories.
 	Severity   string         `json:"severity" tstype:"'critical' | 'high' | 'medium' | 'low' | 'unknown'"`
 	Advisories []VulnAdvisory `json:"advisories"`
-	// Fixed is the lowest version that fixes every advisory with a known
+	// Fixed is the lowest known version free of every advisory that has a
 	// fix; FixesAll is false when some advisory has none.
 	Fixed    string `json:"fixed,omitempty"`
 	FixesAll bool   `json:"fixesAll"`
@@ -165,9 +165,12 @@ type VulnerabilityReport struct {
 	// Error says why packages could not be checked.
 	Error string `json:"error,omitempty"`
 	// Checked and Unchecked count distinct published versions.
-	Checked   int              `json:"checked"`
-	Unchecked int              `json:"unchecked"`
-	Items     []VulnerableItem `json:"items"`
+	Checked   int `json:"checked"`
+	Unchecked int `json:"unchecked"`
+	// Stale counts the checked versions answered from an expired cache
+	// because the source could not be reached.
+	Stale int              `json:"stale,omitempty"`
+	Items []VulnerableItem `json:"items"`
 }
 
 // DriftUsage is one workspace's direct use of a drifting package.

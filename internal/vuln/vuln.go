@@ -8,6 +8,7 @@ package vuln
 
 import (
 	"context"
+	"slices"
 	"sort"
 	"strings"
 	"unicode/utf8"
@@ -85,6 +86,9 @@ type Advisory struct {
 	Ranges []Range `json:"ranges,omitempty"`
 	// Versions lists affected versions one by one, when the source does.
 	Versions []string `json:"versions,omitempty"`
+	// FixedIn lists the fixed versions of a source that gives no ranges, one
+	// per release line.
+	FixedIn []string `json:"fixedIn,omitempty"`
 }
 
 // Finding is an installed package with the advisories that affect it.
@@ -100,7 +104,8 @@ type Status string
 const (
 	// StatusOK means every package was checked.
 	StatusOK Status = "ok"
-	// StatusPartial means some packages could not be checked.
+	// StatusPartial means some packages could not be checked, or were only
+	// answered from an expired cache.
 	StatusPartial Status = "partial"
 	// StatusOffline means the source could not be reached and nothing was
 	// cached: no package was checked.
@@ -118,6 +123,9 @@ type Report struct {
 	// Checked and Unchecked count distinct packages.
 	Checked   int `json:"checked"`
 	Unchecked int `json:"unchecked"`
+	// Stale counts the checked packages answered from an expired cache
+	// because the source could not be reached.
+	Stale int `json:"stale,omitempty"`
 }
 
 // Request is what a source checks.
@@ -165,6 +173,50 @@ func (a Advisory) Affects(version string, compare func(a, b string) int) (affect
 		return true, true
 	}
 	return false, len(a.Ranges) > 0 || len(a.Versions) > 0
+}
+
+// FixedAt says whether version is free of a. known is false when that cannot
+// be told: without ranges, a version between two fixes may belong to a release
+// line that was fixed later.
+func (a Advisory) FixedAt(version string, compare func(a, b string) int) (fixed, known bool) {
+	if affected, ok := a.Affects(version, compare); ok {
+		return !affected, true
+	}
+	if a.Fixed == "" {
+		return false, false
+	}
+	if compare(version, a.Fixed) < 0 {
+		return false, true
+	}
+	for _, f := range a.FixedIn {
+		if compare(version, f) < 0 {
+			return false, false
+		}
+	}
+	return true, true
+}
+
+// CommonFix is the lowest known fixed version above version that is free of
+// every advisory with a fix, or "" when none of the known ones is.
+func CommonFix(as []Advisory, version string, compare func(a, b string) int) string {
+	var candidates []string
+	for _, a := range as {
+		candidates = append(append(candidates, a.Fixed), a.FixedIn...)
+		for _, r := range a.Ranges {
+			candidates = append(candidates, r.Fixed)
+		}
+	}
+	candidates = slices.DeleteFunc(candidates, func(c string) bool { return c == "" || compare(c, version) <= 0 })
+	slices.SortFunc(candidates, compare)
+	for _, c := range candidates {
+		if !slices.ContainsFunc(as, func(a Advisory) bool {
+			fixed, known := a.FixedAt(c, compare)
+			return a.Fixed != "" && !(fixed && known)
+		}) {
+			return c
+		}
+	}
+	return ""
 }
 
 // FixedAbove is the lowest fixed version above version among ranges, or "".
@@ -224,6 +276,7 @@ func mergeAliases(as []Advisory, compare func(a, b string) int) []Advisory {
 			}
 			o.Ranges = append(o.Ranges, a.Ranges...)
 			o.Versions = append(o.Versions, a.Versions...)
+			o.FixedIn = append(o.FixedIn, a.FixedIn...)
 			o.Aliases = aliasIDs(o.ID, append(append(o.Aliases, a.ID), a.Aliases...))
 			merged = true
 			break
