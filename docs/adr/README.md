@@ -29,5 +29,6 @@ We record significant decisions as ADRs ([Michael Nygard's format](https://cogni
 | [0023](0023-python-and-uv-lock.md) | Python: reading uv.lock | Accepted |
 | [0024](0024-reading-cargo-projects.md) | Reading Cargo projects | Accepted |
 | [0025](0025-contract-for-other-clients.md) | A contract for other clients of the local server | Accepted |
+| [0026](0026-showing-the-ui-in-the-editor.md) | Showing the UI inside the editor | Accepted |
 
 New ADR: copy [`template.md`](template.md) to the next number.

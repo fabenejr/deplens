@@ -11,8 +11,10 @@ import '@xyflow/react/style.css'
 import './styles.css'
 import { App } from './App'
 import { initToken } from './api/client'
+import { initEmbed } from './embed'
 
 initToken()
+initEmbed()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
