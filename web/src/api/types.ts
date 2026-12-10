@@ -55,6 +55,12 @@ export interface Counts {
   deprecated: number /* int */;
   undeclared: number /* int */;
   /**
+   * Vulnerable counts installed versions with known vulnerabilities; -1
+   * while they are being checked, or when the check is off or failed
+   * (see Overview.Vulnerabilities).
+   */
+  vulnerable: number /* int */;
+  /**
    * SourceFiles is the number of source files that import something; 0
    * when the code was not scanned.
    */
@@ -129,6 +135,106 @@ export interface Overview {
    * changed; the other fields then describe the last one that could.
    */
   reloadError?: string;
+  /**
+   * Vulnerabilities says where vulnerabilities come from and how far the
+   * check got.
+   */
+  vulnerabilities: VulnStatus;
+}
+/**
+ * VulnStatus is the state of the vulnerability check (ADR-0027).
+ */
+export interface VulnStatus {
+  source: 'osv' | 'snyk' | 'off';
+  /**
+   * Status: off, checking, ok, partial (some packages could not be
+   * checked), offline (none could), error.
+   */
+  status: 'off' | 'checking' | 'ok' | 'partial' | 'offline' | 'error';
+}
+/**
+ * VulnAdvisory is one published vulnerability of an installed version.
+ */
+export interface VulnAdvisory {
+  /**
+   * ID is the source's identifier: GHSA-..., PYSEC-..., RUSTSEC-..., SNYK-...
+   */
+  id: string;
+  /**
+   * Aliases are the CVE and GHSA ids of the same issue.
+   */
+  aliases: string[];
+  severity: 'critical' | 'high' | 'medium' | 'low' | 'unknown';
+  summary: string;
+  /**
+   * Details is the advisory text, shortened.
+   */
+  details?: string;
+  /**
+   * Fixed is the first version above the installed one without this
+   * vulnerability; empty when none is known.
+   */
+  fixed?: string;
+  url: string;
+}
+/**
+ * VulnerableItem is an installed version with known vulnerabilities,
+ * returned in VulnerabilityReport.Items.
+ */
+export interface VulnerableItem {
+  name: string;
+  version: string;
+  /**
+   * Severity is the worst of its advisories.
+   */
+  severity: 'critical' | 'high' | 'medium' | 'low' | 'unknown';
+  advisories: VulnAdvisory[];
+  /**
+   * Fixed is the lowest known version free of every advisory that has a
+   * fix; FixesAll is false when some advisory has none.
+   */
+  fixed?: string;
+  fixesAll: boolean;
+  /**
+   * Direct is true when some workspace declares this version.
+   */
+  direct: boolean;
+  /**
+   * Workspaces are the labels of the workspaces that install it.
+   */
+  workspaces: string[];
+  /**
+   * Via names the direct dependencies that bring it in, when it is not
+   * direct: updating one of them is how to move it.
+   */
+  via: string[];
+  /**
+   * Fix is the plan that updates a direct dependency to Fixed; absent
+   * when planning is off, the package is not direct or no fix is known.
+   */
+  fix?: PlanRequest;
+}
+/**
+ * VulnerabilityReport is returned by GET /api/vulnerabilities.
+ */
+export interface VulnerabilityReport {
+  source: 'osv' | 'snyk' | 'off';
+  status: 'off' | 'checking' | 'ok' | 'partial' | 'offline' | 'error';
+  /**
+   * Error says why packages could not be checked.
+   */
+  error?: string;
+  /**
+   * Checked and Unchecked count distinct published versions.
+   */
+  checked: number /* int */;
+  unchecked: number /* int */;
+  /**
+   * Stale counts the checked versions answered from an expired cache
+   * because the source could not be reached.
+   */
+  stale?: number /* int */;
+  items: VulnerableItem[];
 }
 /**
  * DriftUsage is one workspace's direct use of a drifting package.
@@ -532,6 +638,31 @@ export interface Evidence {
   omittedVersions: number /* int */;
   api: APIDiff;
   notes: string[];
+  /**
+   * Advisories are the known vulnerabilities of From, and whether To
+   * fixes them (ADR-0027).
+   */
+  advisories: EvidenceAdvisory[];
+}
+/**
+ * EvidenceAdvisory is a vulnerability of the version being upgraded.
+ */
+export interface EvidenceAdvisory {
+  /**
+   * Ref is the id the AI cites: V1, V2...
+   */
+  ref: string;
+  id: string;
+  aliases: string[];
+  severity: 'critical' | 'high' | 'medium' | 'low' | 'unknown';
+  summary: string;
+  fixed?: string;
+  /**
+   * FixedByUpgrade says whether the target version is free of it; only
+   * meaningful when Known.
+   */
+  fixedByUpgrade: boolean;
+  known: boolean;
 }
 /**
  * AIPayload is exactly what the AI provider would receive.

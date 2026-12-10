@@ -16,6 +16,7 @@ import (
 	"github.com/fabenejr/deplens/internal/cache"
 	"github.com/fabenejr/deplens/internal/changelog"
 	"github.com/fabenejr/deplens/internal/model"
+	"github.com/fabenejr/deplens/internal/vuln"
 )
 
 // Registry reads the published packages of one ecosystem.
@@ -57,6 +58,36 @@ type Request struct {
 	// Used are the export names the repository's code imports from the
 	// package; nil when the code was not scanned.
 	Used []string
+	// Vulns are the known vulnerabilities of From (ADR-0027); Gather says
+	// for each whether the target version fixes it.
+	Vulns []vuln.Advisory
+}
+
+// Advisory is a known vulnerability of the installed version, as evidence.
+type Advisory struct {
+	// Ref is the id a report cites: V1, V2... Set by Gather.
+	Ref      string   `json:"ref"`
+	ID       string   `json:"id"`
+	Aliases  []string `json:"aliases,omitempty"`
+	Severity string   `json:"severity"`
+	Summary  string   `json:"summary"`
+	// Details is the advisory text, already shortened.
+	Details string `json:"details,omitempty"`
+	// Fixed is the first version that fixes it; empty when none is known.
+	Fixed string `json:"fixed,omitempty"`
+	// FixedByUpgrade says the target version is free of it; meaningful
+	// only when Known.
+	FixedByUpgrade bool `json:"fixedByUpgrade"`
+	Known          bool `json:"known"`
+}
+
+// AdvisoryOf turns a vulnerability of the installed version into evidence,
+// saying whether to fixes it: from its affected ranges when the source gave
+// them, else from its fixed versions.
+func AdvisoryOf(a vuln.Advisory, to string, compare func(a, b string) int) Advisory {
+	x := Advisory{ID: a.ID, Aliases: a.Aliases, Severity: string(a.Severity), Summary: a.Summary, Details: a.Details, Fixed: a.Fixed}
+	x.FixedByUpgrade, x.Known = a.FixedAt(to, compare)
+	return x
 }
 
 // Evidence is everything deplens knows about a change without AI.
@@ -75,6 +106,8 @@ type Evidence struct {
 	MissingMajors []string     `json:"missingMajors,omitempty"`
 	API           apidiff.Diff `json:"api"`
 	Notes         []string     `json:"notes,omitempty"`
+	// Advisories are the known vulnerabilities of From.
+	Advisories []Advisory `json:"advisories,omitempty"`
 
 	words Words
 }
@@ -160,6 +193,15 @@ func Gather(ctx context.Context, src Sources, req Request) (*Evidence, error) {
 	for i := range e.Excerpts {
 		e.Excerpts[i].ID = fmt.Sprintf("E%d", i+1)
 	}
+	compare := strings.Compare
+	if src.Versions != nil {
+		compare = src.Versions.Compare
+	}
+	for i, v := range req.Vulns {
+		a := AdvisoryOf(v, e.To, compare)
+		a.Ref = fmt.Sprintf("V%d", i+1)
+		e.Advisories = append(e.Advisories, a)
+	}
 	return e, nil
 }
 
@@ -171,6 +213,9 @@ func (e *Evidence) ids() map[string]bool {
 	}
 	for _, c := range e.API.Changes {
 		out[c.ID] = true
+	}
+	for _, a := range e.Advisories {
+		out[a.Ref] = true
 	}
 	return out
 }

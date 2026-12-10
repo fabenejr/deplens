@@ -31,6 +31,7 @@ You declared a few dozen packages. Your lockfile installs a thousand. deplens re
 | Why is this package here? | the chain graph, in 2D or 3D | `deplens why react` |
 | Where does my code use it? | files, lines and symbols | `deplens refs zod` |
 | What is wrong right now? | "Needs attention" | `drift`, `dupes`, `peers`, `undeclared` |
+| Which installed versions have known vulnerabilities? | "Vulnerable packages" | `deplens vulns` |
 | What happens if I update, remove or replace it? | "Change it", then a preview | `deplens plan update zod` |
 | What changed between two versions? | "What changes in …" | `deplens explain zod` |
 | Can my AI assistant ask these? | | `deplens mcp` |
@@ -44,6 +45,7 @@ The examples in this table are for Node.js. Not every question can be answered f
 | Reads | `pnpm-lock.yaml` 9.x, `package-lock.json` v2 and v3 | `uv.lock` | `Cargo.lock` and `Cargo.toml` |
 | `-ecosystem` | `node` | `python` | `rust` |
 | `why`, `drift`, `dupes`, web UI, MCP | yes | yes | yes |
+| `vulns` (known vulnerabilities) | yes | yes | yes |
 | `peers` | yes | no such thing | no such thing |
 | `refs`, `undeclared`, `scan` | yes | not yet | not yet |
 | `plan` (preview and apply a change) | yes | not yet | not yet |
@@ -192,6 +194,7 @@ typing-extensions  (4.12.2 ≠ 4.16.0)
 | `deplens dupes` | packages installed more than once |
 | `deplens peers` | peer dependencies missing or out of range |
 | `deplens undeclared` | imports of packages the workspace never declared |
+| `deplens vulns` | installed versions with known vulnerabilities, and the version that fixes them |
 | `deplens plan <operation>` | preview or apply a change |
 | `deplens explain <pkg> [from] <to>` | what changed between two versions |
 | `deplens auth` | choose an AI provider |
@@ -333,6 +336,23 @@ deplens: plan: not available for Rust projects
 - run: deplens drift -check && deplens peers -check && deplens undeclared -check
 ```
 
+### Known vulnerabilities
+
+deplens looks up every installed version in [OSV.dev](https://osv.dev), which needs no account, and shows the advisories, the first version that fixes them, the workspaces that use the package and who brings it in. Answers are cached for 6 hours; offline, deplens uses the cache and says which packages it could not check.
+
+```text
+$ deplens vulns
+lodash@4.17.20  [high]  fixed in 4.18.0
+  - high GHSA-35jh-r3h4-6jhm (CVE-2021-23337): Command Injection in lodash
+  …
+  used by: app
+path-to-regexp@0.1.7  [high]  fixed in 0.1.13
+  …
+  brought in by: express
+```
+
+With `-vuln-source snyk`, deplens runs your own signed-in [Snyk CLI](https://docs.snyk.io/snyk-cli) (`snyk test --json`) instead; `auto` uses Snyk when it is signed in and OSV.dev otherwise (always OSV.dev for Rust, which the Snyk CLI does not read); `off` turns the lookup off. `snyk test` may run the project's build tools, so use it only on projects you trust. With `-check`, `deplens vulns` also fails when the check was incomplete. The same flag works for `deplens ui`, `explain` and `mcp`. For code scanning, use Snyk's own editor extension: deplens only covers dependencies. In the web UI, a vulnerable direct dependency offers a plan that updates it to the fixed version, and explaining that upgrade tells the AI which advisories it fixes ([ADR-0027](docs/adr/0027-known-vulnerabilities.md)).
+
 ### Change dependencies safely
 
 For Node.js projects. deplens previews first and writes only when you say so.
@@ -425,7 +445,7 @@ For apps configured with JSON:
 { "mcpServers": { "deplens": { "command": "/path/to/deplens", "args": ["mcp", "-dir", "/path/to/project"] } } }
 ```
 
-Then ask, for example, "what would upgrading zod to 4 break here?". The tools only read: `why` and `check_problems` everywhere, plus `find_references` and `explain_upgrade` in Node.js projects ([ADR-0019](docs/adr/0019-mcp-server-and-chatgpt-sign-in.md)).
+Then ask, for example, "what would upgrading zod to 4 break here?". The tools only read: `why` and `check_problems` (including `vulnerable`) everywhere, plus `find_references` and `explain_upgrade` in Node.js projects ([ADR-0019](docs/adr/0019-mcp-server-and-chatgpt-sign-in.md)).
 
 ## How it works
 
@@ -456,7 +476,8 @@ It is a single Go program with the React interface embedded in it. The code layo
 
 | When you | What goes out |
 |---|---|
-| open the UI or run `why`, `refs`, `drift`, `dupes`, `peers`, `undeclared` | nothing |
+| run `why`, `refs`, `drift`, `dupes`, `peers`, `undeclared` | nothing |
+| open the UI, or run `vulns` | installed package names and versions go to OSV.dev (or to Snyk through your Snyk CLI with `-vuln-source snyk`); never your code. `-vuln-source off` stops it |
 | preview a change | your package manager talks to your registry, as it always does |
 | use `explain` | package downloads from the registry and release notes from GitHub |
 | ask for an AI summary | the text you were shown: no file paths, no source code |

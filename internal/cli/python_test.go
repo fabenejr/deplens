@@ -42,7 +42,7 @@ func TestPythonCommands(t *testing.T) {
 func TestPythonMCPTools(t *testing.T) {
 	ctx := context.Background()
 	serverSide, clientSide := mcp.NewInMemoryTransports()
-	if _, err := newMCPServer(pythonDir, python.Ecosystem{}).Connect(ctx, serverSide, nil); err != nil {
+	if _, err := newMCPServer(pythonDir, python.Ecosystem{}, "osv").Connect(ctx, serverSide, nil); err != nil {
 		t.Fatal(err)
 	}
 	session, err := mcp.NewClient(&mcp.Implementation{Name: "test", Version: "1"}, nil).Connect(ctx, clientSide, nil)

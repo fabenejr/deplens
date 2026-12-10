@@ -23,6 +23,7 @@ import (
 	"github.com/fabenejr/deplens/internal/refs"
 	"github.com/fabenejr/deplens/internal/scanner"
 	"github.com/fabenejr/deplens/internal/server"
+	"github.com/fabenejr/deplens/internal/vuln"
 	"github.com/fabenejr/deplens/internal/webui"
 )
 
@@ -51,9 +52,14 @@ func runUI(args []string, stdout, stderr io.Writer) int {
 	jsonOut := fs.Bool("json", false, "print the address, session token and API version as one JSON line on stdout, for programs; messages go to stderr")
 	provider := fs.String("provider", "", "AI provider for summaries (see deplens auth)")
 	modelName := fs.String("model", "", "AI model")
+	vulnSource := vulnSourceFlag(fs)
 	ecoID := ecosystemFlag(fs)
 	if code, ok := parseFlags(fs, args); !ok {
 		return code
+	}
+	if _, err := vuln.ParseSource(*vulnSource); err != nil {
+		fmt.Fprintf(stderr, "deplens: %v\n", err)
+		return exitUsage
 	}
 	if *port < 0 || *port > 65535 {
 		fmt.Fprintln(stderr, "deplens: -port must be between 0 and 65535")
@@ -117,6 +123,14 @@ func runUI(args []string, stdout, stderr io.Writer) int {
 		enableAI(srv, server.AIConfig{Provider: *provider, Model: *modelName}, !*noOpen, info)
 	}
 	srv.EnablePlanning(server.PlanConfig{Files: files, Explain: explainCfg})
+	// Checked in the background: the page and the API answer meanwhile.
+	if vuln.Supports(eco.Info().ID) {
+		src, _ := newVulnSource(context.Background(), *vulnSource, eco.Info().ID, stderr)
+		srv.EnableVulnerabilities(server.VulnConfig{Source: src})
+		if src != nil {
+			fmt.Fprintf(info, "vulnerabilities: checked with %s (package names and versions only)\n", map[string]string{"osv": "OSV.dev", "snyk": "your Snyk CLI"}[src.Name()])
+		}
+	}
 
 	// Loopback only (ADR-0003).
 	ln, err := net.Listen("tcp", net.JoinHostPort("127.0.0.1", strconv.Itoa(*port)))

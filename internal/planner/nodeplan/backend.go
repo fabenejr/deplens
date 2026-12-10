@@ -7,11 +7,11 @@ import (
 	"bytes"
 	"context"
 	"fmt"
-	"os"
 	"os/exec"
 	"strings"
 	"time"
 
+	"github.com/fabenejr/deplens/internal/childenv"
 	"github.com/fabenejr/deplens/internal/lockfile"
 	"github.com/fabenejr/deplens/internal/lockfile/npm"
 	"github.com/fabenejr/deplens/internal/lockfile/pnpm"
@@ -130,7 +130,7 @@ func (ExecRunner) Run(ctx context.Context, dir, manager string) error {
 	}
 	cmd := exec.CommandContext(ctx, bin, args[1:]...)
 	cmd.Dir = dir
-	cmd.Env = append(os.Environ(), "CI=true", "npm_config_ignore_scripts=true")
+	cmd.Env = childenv.Environ(childenv.NoCurrentDirSearch, "CI=true", "npm_config_ignore_scripts=true")
 	var out bytes.Buffer
 	cmd.Stdout = &out
 	cmd.Stderr = &out
@@ -160,6 +160,7 @@ func (Backend) Latest(ctx context.Context, manager, pkg string) (string, error) 
 	ctx, cancel := context.WithTimeout(ctx, time.Minute)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, bin, "view", pkg+"@latest", "version")
+	cmd.Env = childenv.Environ(childenv.NoCurrentDirSearch)
 	var out, errOut bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &out, &errOut
 	if err := cmd.Run(); err != nil {
