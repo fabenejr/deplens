@@ -4,6 +4,10 @@ All notable changes to deplens are listed here. The format follows [Keep a Chang
 
 ## Unreleased
 
+### Added
+
+- `deplens ui -embed` lets the VS Code editor show the web UI in a panel; other pages still cannot frame it, and links that open a new tab are handed to the editor ([ADR-0026](docs/adr/0026-showing-the-ui-in-the-editor.md)).
+
 ## 0.2.0 - 2026-12-08
 
 ### Added
