@@ -14,7 +14,7 @@ import (
 func TestMCPTools(t *testing.T) {
 	ctx := context.Background()
 	serverSide, clientSide := mcp.NewInMemoryTransports()
-	if _, err := newMCPServer("../../testdata/does-not-exist", node.Ecosystem{}).Connect(ctx, serverSide, nil); err != nil {
+	if _, err := newMCPServer("../../testdata/does-not-exist", node.Ecosystem{}, "osv").Connect(ctx, serverSide, nil); err != nil {
 		t.Fatal(err)
 	}
 	session, err := mcp.NewClient(&mcp.Implementation{Name: "test", Version: "1"}, nil).Connect(ctx, clientSide, nil)
@@ -52,7 +52,7 @@ func TestMCPTools(t *testing.T) {
 func TestMCPRust(t *testing.T) {
 	ctx := context.Background()
 	serverSide, clientSide := mcp.NewInMemoryTransports()
-	if _, err := newMCPServer("../lockfile/cargo/testdata/workspace", rust.Ecosystem{}).Connect(ctx, serverSide, nil); err != nil {
+	if _, err := newMCPServer("../lockfile/cargo/testdata/workspace", rust.Ecosystem{}, "osv").Connect(ctx, serverSide, nil); err != nil {
 		t.Fatal(err)
 	}
 	session, err := mcp.NewClient(&mcp.Implementation{Name: "test", Version: "1"}, nil).Connect(ctx, clientSide, nil)

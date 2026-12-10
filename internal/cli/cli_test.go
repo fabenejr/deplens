@@ -158,3 +158,16 @@ func TestRustCommands(t *testing.T) {
 		}
 	}
 }
+
+func TestVulnSourceFlag(t *testing.T) {
+	for _, args := range [][]string{
+		{"vulns", "-dir", "../lockfile/pnpm/testdata/workspace", "-vuln-source", "nvd"},
+		{"vulns", "-dir", "../lockfile/pnpm/testdata/workspace", "-vuln-source", "off"},
+		{"ui", "-dir", "../lockfile/pnpm/testdata/workspace", "-no-open", "-vuln-source", "nvd"},
+	} {
+		var out, errOut bytes.Buffer
+		if code := Run(args, &out, &errOut); code != exitUsage {
+			t.Errorf("%v: exit %d, stderr %q", args, code, errOut.String())
+		}
+	}
+}

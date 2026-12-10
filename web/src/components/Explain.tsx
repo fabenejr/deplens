@@ -116,6 +116,29 @@ function Evidence({ planID, x }: { planID: string; x: Explanation }) {
     <>
       <Summary planID={planID} x={x} />
 
+      {e.advisories.length > 0 && (
+        <div className="evidence">
+          <h3>Security advisories of {e.from}</h3>
+          <ul className="advisories">
+            {e.advisories.map((a) => (
+              <li key={a.ref} id={`ev-${a.ref}`} tabIndex={-1}>
+                <span className="mono muted">[{a.ref}]</span> <span className={`severity severity-${a.severity}`}>{a.severity}</span> <span className="mono">{a.id}</span>
+                {a.aliases.length > 0 && <span className="muted mono"> {a.aliases.join(', ')}</span>} {a.summary}{' '}
+                <strong>
+                  {!a.known
+                    ? `(unknown whether ${e.to} fixes it)`
+                    : a.fixedByUpgrade
+                      ? `(fixed in ${e.to})`
+                      : a.fixed
+                        ? `(not fixed in ${e.to}: first fixed in ${a.fixed})`
+                        : `(not fixed in ${e.to}: no fix known)`}
+                </strong>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
       {apiDiff && (
         <div className="evidence">
           <h3>Type declarations</h3>

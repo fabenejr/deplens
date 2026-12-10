@@ -114,6 +114,7 @@ internal/ai/            Provider interface + Gemini, Anthropic and OpenAI-compat
 internal/aiconfig/      chosen provider, keychain storage, browser sign-ins
 internal/explain/       evidence, the exact payload sent to a provider, cited reports
 internal/cache/         on-disk JSON cache
+internal/vuln/          known vulnerabilities: OSV.dev (default) and the Snyk CLI, behind one Source
 internal/server/        HTTP API + embedded web assets
 web/                    React + Vite + TypeScript UI (generated API types)
 docs/                   design, ADRs, roadmap

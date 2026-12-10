@@ -1,5 +1,6 @@
-import { useApi } from '../api/client'
-import type { DeprecatedItem, DriftItem, DuplicateItem, Overview as OverviewData, PeerIssue, UndeclaredItem } from '../api/types'
+import { useEffect, useState } from 'react'
+import { api, asApiError, useApi, type ApiError } from '../api/client'
+import type { DeprecatedItem, DriftItem, DuplicateItem, Overview as OverviewData, PeerIssue, UndeclaredItem, VulnerabilityReport, VulnerableItem } from '../api/types'
 import { Resolving, usePlanStart } from './Change'
 import { InstallMap } from './InstallMap'
 import { KindMark } from './kinds'
@@ -15,6 +16,7 @@ function plural(n: number, one: string, many: string) {
 export function Overview({ overview }: { overview: OverviewData }) {
   const c = overview.counts
   const findings = [
+    { id: 'vulnerable', count: c.vulnerable, label: 'Vulnerable packages' },
     { id: 'peers', count: c.peers, label: 'Broken peers' },
     { id: 'undeclared', count: c.undeclared, label: 'Undeclared imports' },
     { id: 'drift', count: c.drift, label: 'Version drift' },
@@ -45,6 +47,7 @@ export function Overview({ overview }: { overview: OverviewData }) {
         </nav>
         <div className="findings-list">
           {findings.length === 0 && <p className="muted">No {clean} or duplicates. Search for a package to see why it is installed.</p>}
+          {overview.vulnerabilities.source !== 'off' && (c.vulnerable !== 0 || overview.vulnerabilities.status !== 'ok') && <VulnerableSection />}
           {c.peers > 0 && <PeersSection />}
           {c.undeclared > 0 && <UndeclaredSection />}
           {c.drift > 0 && <DriftSection />}
@@ -254,5 +257,126 @@ function DeprecatedSection() {
         </ul>
       )}
     </Section>
+  )
+}
+
+const severityOrder = ['critical', 'high', 'medium', 'low', 'unknown'] as const
+const sourceName = { osv: 'OSV.dev', snyk: 'Snyk', off: '' } as const
+
+/** Polls GET /api/vulnerabilities while the check runs in the background. */
+function useVulnerabilities(): { report: VulnerabilityReport | null; error: ApiError | null } {
+  const [report, setReport] = useState<VulnerabilityReport | null>(null)
+  const [error, setError] = useState<ApiError | null>(null)
+  useEffect(() => {
+    let live = true
+    let timer: number | undefined
+    const load = () => {
+      api<VulnerabilityReport>('vulnerabilities')
+        .then((r) => {
+          if (!live) return
+          setReport(r)
+          if (r.status === 'checking') timer = window.setTimeout(load, 3000)
+        })
+        .catch((e: unknown) => live && setError(asApiError(e)))
+    }
+    load()
+    return () => {
+      live = false
+      window.clearTimeout(timer)
+    }
+  }, [])
+  return { report, error }
+}
+
+function VulnerableSection() {
+  const { report, error } = useVulnerabilities()
+  const { operations } = useEcosystem().capabilities
+  const plan = usePlanStart()
+  const from = report ? sourceName[report.source] : 'OSV.dev'
+  return (
+    <Section
+      id="vulnerable"
+      title="Vulnerable packages"
+      intro={`Installed versions with published security advisories, from ${from}. Only package names and versions were sent to look them up, never your code.`}
+    >
+      {plan.pending && <Resolving what={plan.pending} />}
+      {plan.error && <ErrorNote error={plan.error} />}
+      {error && <ErrorNote error={error} />}
+      {!report && !error && <Loading />}
+      {report?.status === 'checking' && <p className="muted">Checking {from}…</p>}
+      {(report?.status === 'offline' || report?.status === 'error') && <p className="vuln-note">Not checked: {report.error || `${from} could not be reached`}.</p>}
+      {report?.status === 'partial' && (
+        <p className="vuln-note">
+          {plural(report.unchecked, 'package version was', 'package versions were')} not checked: {report.error}
+        </p>
+      )}
+      {report && report.status !== 'checking' && report.items.length === 0 && report.status !== 'offline' && report.status !== 'error' && (
+        <p className="muted">No known vulnerabilities in {plural(report.checked, 'package version', 'package versions')}.</p>
+      )}
+      {report && report.items.length > 0 && (
+        <ul className="vulnerable">
+          {report.items.map((it) => (
+            <VulnerableEntry key={it.name + it.version} item={it} canUpdate={operations.includes('update')} start={plan.start} busy={plan.pending !== null} />
+          ))}
+        </ul>
+      )}
+    </Section>
+  )
+}
+
+function VulnerableEntry({
+  item,
+  canUpdate,
+  start,
+  busy,
+}: {
+  item: VulnerableItem
+  canUpdate: boolean
+  start: ReturnType<typeof usePlanStart>['start']
+  busy: boolean
+}) {
+  const advisories = [...item.advisories].sort((a, b) => severityOrder.indexOf(a.severity) - severityOrder.indexOf(b.severity))
+  return (
+    <li>
+      <div className="vuln-head">
+        <span className={`severity severity-${item.severity}`}>{item.severity}</span>
+        <PackageLink label={`${item.name}@${item.version}`} />
+        {item.fixed ? (
+          <span className="muted">{item.fixesAll ? `fixed in ${item.fixed}` : `${item.fixed} fixes some; others have no fix yet`}</span>
+        ) : (
+          <span className="muted">no fixed version known</span>
+        )}
+        <span className="row-actions">
+          {item.fix && (
+            <button type="button" className="quiet" disabled={busy} onClick={() => void start(item.fix!, `the update of ${item.name} to ${item.fix!.spec}`)}>
+              Plan update to {item.fixed}
+            </button>
+          )}
+          {!item.direct &&
+            canUpdate &&
+            item.via.slice(0, 3).map((v) => (
+              <button key={v} type="button" className="quiet" disabled={busy} onClick={() => void start({ kind: 'update', package: v }, `the update of ${v} to its latest version`)}>
+                Plan update of {v}
+              </button>
+            ))}
+        </span>
+      </div>
+      <ul className="advisories">
+        {advisories.map((a) => (
+          <li key={a.id}>
+            <span className={`severity severity-${a.severity}`}>{a.severity}</span>{' '}
+            <a href={a.url} target="_blank" rel="noreferrer noopener" className="mono">
+              {a.id}
+            </a>
+            {a.aliases.length > 0 && <span className="muted mono"> {a.aliases.join(', ')}</span>} {a.summary}
+            {a.fixed && <span className="muted"> (fixed in {a.fixed})</span>}
+          </li>
+        ))}
+      </ul>
+      <p className="muted">
+        Used by {item.workspaces.join(', ') || 'no workspace'}
+        {!item.direct && item.via.length > 0 && <> · brought in by {item.via.join(', ')}</>}
+      </p>
+    </li>
   )
 }

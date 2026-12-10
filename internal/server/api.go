@@ -47,6 +47,10 @@ type Counts struct {
 	Peers      int `json:"peers"`
 	Deprecated int `json:"deprecated"`
 	Undeclared int `json:"undeclared"`
+	// Vulnerable counts installed versions with known vulnerabilities; -1
+	// while they are being checked, or when the check is off or failed
+	// (see Overview.Vulnerabilities).
+	Vulnerable int `json:"vulnerable"`
 	// SourceFiles is the number of source files that import something; 0
 	// when the code was not scanned.
 	SourceFiles int `json:"sourceFiles"`
@@ -101,6 +105,69 @@ type Overview struct {
 	// ReloadError says why the lockfile on disk could not be read after it
 	// changed; the other fields then describe the last one that could.
 	ReloadError string `json:"reloadError,omitempty"`
+	// Vulnerabilities says where vulnerabilities come from and how far the
+	// check got.
+	Vulnerabilities VulnStatus `json:"vulnerabilities"`
+}
+
+// VulnStatus is the state of the vulnerability check (ADR-0027).
+type VulnStatus struct {
+	Source string `json:"source" tstype:"'osv' | 'snyk' | 'off'"`
+	// Status: off, checking, ok, partial (some packages could not be
+	// checked), offline (none could), error.
+	Status string `json:"status" tstype:"'off' | 'checking' | 'ok' | 'partial' | 'offline' | 'error'"`
+}
+
+// VulnAdvisory is one published vulnerability of an installed version.
+type VulnAdvisory struct {
+	// ID is the source's identifier: GHSA-..., PYSEC-..., RUSTSEC-..., SNYK-...
+	ID string `json:"id"`
+	// Aliases are the CVE and GHSA ids of the same issue.
+	Aliases  []string `json:"aliases"`
+	Severity string   `json:"severity" tstype:"'critical' | 'high' | 'medium' | 'low' | 'unknown'"`
+	Summary  string   `json:"summary"`
+	// Details is the advisory text, shortened.
+	Details string `json:"details,omitempty"`
+	// Fixed is the first version above the installed one without this
+	// vulnerability; empty when none is known.
+	Fixed string `json:"fixed,omitempty"`
+	URL   string `json:"url"`
+}
+
+// VulnerableItem is an installed version with known vulnerabilities,
+// returned in VulnerabilityReport.Items.
+type VulnerableItem struct {
+	Name    string `json:"name"`
+	Version string `json:"version"`
+	// Severity is the worst of its advisories.
+	Severity   string         `json:"severity" tstype:"'critical' | 'high' | 'medium' | 'low' | 'unknown'"`
+	Advisories []VulnAdvisory `json:"advisories"`
+	// Fixed is the lowest version that fixes every advisory with a known
+	// fix; FixesAll is false when some advisory has none.
+	Fixed    string `json:"fixed,omitempty"`
+	FixesAll bool   `json:"fixesAll"`
+	// Direct is true when some workspace declares this version.
+	Direct bool `json:"direct"`
+	// Workspaces are the labels of the workspaces that install it.
+	Workspaces []string `json:"workspaces"`
+	// Via names the direct dependencies that bring it in, when it is not
+	// direct: updating one of them is how to move it.
+	Via []string `json:"via"`
+	// Fix is the plan that updates a direct dependency to Fixed; absent
+	// when planning is off, the package is not direct or no fix is known.
+	Fix *PlanRequest `json:"fix,omitempty"`
+}
+
+// VulnerabilityReport is returned by GET /api/vulnerabilities.
+type VulnerabilityReport struct {
+	Source string `json:"source" tstype:"'osv' | 'snyk' | 'off'"`
+	Status string `json:"status" tstype:"'off' | 'checking' | 'ok' | 'partial' | 'offline' | 'error'"`
+	// Error says why packages could not be checked.
+	Error string `json:"error,omitempty"`
+	// Checked and Unchecked count distinct published versions.
+	Checked   int              `json:"checked"`
+	Unchecked int              `json:"unchecked"`
+	Items     []VulnerableItem `json:"items"`
 }
 
 // DriftUsage is one workspace's direct use of a drifting package.
@@ -425,6 +492,24 @@ type Evidence struct {
 	OmittedVersions int       `json:"omittedVersions"`
 	API             APIDiff   `json:"api"`
 	Notes           []string  `json:"notes"`
+	// Advisories are the known vulnerabilities of From, and whether To
+	// fixes them (ADR-0027).
+	Advisories []EvidenceAdvisory `json:"advisories"`
+}
+
+// EvidenceAdvisory is a vulnerability of the version being upgraded.
+type EvidenceAdvisory struct {
+	// Ref is the id the AI cites: V1, V2...
+	Ref      string   `json:"ref"`
+	ID       string   `json:"id"`
+	Aliases  []string `json:"aliases"`
+	Severity string   `json:"severity" tstype:"'critical' | 'high' | 'medium' | 'low' | 'unknown'"`
+	Summary  string   `json:"summary"`
+	Fixed    string   `json:"fixed,omitempty"`
+	// FixedByUpgrade says whether the target version is free of it; only
+	// meaningful when Known.
+	FixedByUpgrade bool `json:"fixedByUpgrade"`
+	Known          bool `json:"known"`
 }
 
 // AIPayload is exactly what the AI provider would receive.

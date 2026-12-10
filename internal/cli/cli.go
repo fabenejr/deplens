@@ -30,6 +30,8 @@ Commands:
   peers                peer dependencies that are missing or out of range
   refs <pkg>[@version] every file and line that imports a package, and which symbols
   undeclared           imports of packages the workspace does not declare
+  vulns                installed versions with known vulnerabilities (OSV.dev, or Snyk
+                       with -vuln-source snyk); only names and versions are sent
   plan <op> <pkg> ...  simulate update, remove, replace, align or catalog and show the impact
                        (-apply commits it on a new git branch; see 'deplens plan -h')
   explain <pkg> [from] <to>
@@ -44,7 +46,7 @@ Common flags:
   -dir string      repository root containing the lockfile (default ".")
   -ecosystem id    %s; detected from the lockfile when empty
   -json            machine-readable output
-  -check           exit with status 1 when problems are found (drift, dupes, peers, undeclared)
+  -check           exit with status 1 when problems are found (drift, dupes, peers, undeclared, vulns)
 
 Run 'deplens <command> -h' for all flags of a command.
 `
@@ -98,6 +100,8 @@ func Run(args []string, stdout, stderr io.Writer) int {
 		return runRefs(rest, stdout, stderr)
 	case "undeclared":
 		return runUndeclared(rest, stdout, stderr)
+	case "vulns":
+		return runVulns(rest, stdout, stderr)
 	case "plan":
 		return runPlan(rest, stdout, stderr)
 	case "explain":

@@ -37,6 +37,8 @@ type Server struct {
 	// provider is who summarizes evidence; it can change while serving.
 	provider atomic.Pointer[activeProvider]
 	ai       *aiSettings // nil until EnableAI
+	// vulnCfg is nil until EnableVulnerabilities.
+	vulnCfg *VulnConfig
 
 	watchMu sync.Mutex
 	watch   *watcher // nil until EnableReload
@@ -51,12 +53,14 @@ type state struct {
 	refs *refs.Index
 	// reloadError is set when a newer lockfile could not be read.
 	reloadError string
+	// vuln is the vulnerability check of this graph, started on first use.
+	vuln *vulnRun
 }
 
 func (s *Server) cur() *state { return s.state.Load() }
 
 func (s *Server) setState(g *model.Graph, code *refs.Index) {
-	s.state.Store(&state{graph: g, idx: buildIndex(g, code), refs: code})
+	s.state.Store(&state{graph: g, idx: buildIndex(g, code), refs: code, vuln: newVulnRun()})
 }
 
 // New returns a server for g, a graph of the ecosystem eco, and the code
@@ -86,6 +90,7 @@ func (s *Server) Handler() http.Handler {
 	api.HandleFunc("GET /api/peers", s.peers)
 	api.HandleFunc("GET /api/deprecated", s.deprecated)
 	api.HandleFunc("GET /api/undeclared", s.undeclared)
+	api.HandleFunc("GET /api/vulnerabilities", s.vulnerabilities)
 	api.HandleFunc("GET /api/search", s.search)
 	api.HandleFunc("GET /api/packages", s.packages)
 	api.HandleFunc("GET /api/package", s.pkg)

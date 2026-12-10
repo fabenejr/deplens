@@ -16,9 +16,10 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/fabenejr/deplens/internal/ecosystem"
+	"github.com/fabenejr/deplens/internal/vuln"
 )
 
-const mcpUsage = `usage: deplens mcp [-dir path] [-ecosystem id]
+const mcpUsage = `usage: deplens mcp [-dir path] [-ecosystem id] [-vuln-source osv|snyk|auto]
 
 Serves deplens as an MCP server on standard input and output, so an assistant
 such as Claude Code, Claude Desktop, Codex, Gemini CLI, Cursor or VS Code can
@@ -36,6 +37,7 @@ Other apps take the same command in their MCP settings:
 flags:
   -dir string   repository root containing the lockfile (default ".")
   -ecosystem id read this ecosystem instead of the detected one
+  -vuln-source  where check_problems vulnerable looks: osv (default), snyk or auto
 `
 
 // maxToolText bounds one tool answer, so it fits in a model's context.
@@ -54,8 +56,12 @@ func runMCP(args []string, stderr io.Writer) int {
 	fs.Usage = func() { fmt.Fprint(stderr, mcpUsage) }
 	dir := fs.String("dir", ".", "repository root")
 	ecoID := ecosystemFlag(fs)
+	vulnSource := vulnSourceFlag(fs)
 	if code, ok := parseFlags(fs, args); !ok {
 		return code
+	}
+	if v, err := vuln.ParseSource(*vulnSource); err != nil || v == "off" {
+		*vulnSource = "osv"
 	}
 	if fs.NArg() != 0 {
 		fmt.Fprint(stderr, mcpUsage)
@@ -73,7 +79,7 @@ func runMCP(args []string, stderr io.Writer) int {
 	defer stop()
 	// Standard output carries the protocol; everything else goes to stderr.
 	fmt.Fprintf(stderr, "deplens: MCP server for %s on standard input/output\n", root)
-	if err := newMCPServer(root, eco).Run(ctx, &mcp.StdioTransport{}); err != nil && !errors.Is(err, context.Canceled) {
+	if err := newMCPServer(root, eco, *vulnSource).Run(ctx, &mcp.StdioTransport{}); err != nil && !errors.Is(err, context.Canceled) {
 		fmt.Fprintf(stderr, "deplens: %v\n", err)
 		return exitProblems
 	}
@@ -86,7 +92,7 @@ type packageInput struct {
 }
 
 type problemsInput struct {
-	Kind string `json:"kind" jsonschema:"drift (workspaces on different versions), dupes (several installed versions), peers (unmet peer dependencies) or undeclared (imports of packages not declared)"`
+	Kind string `json:"kind" jsonschema:"drift (workspaces on different versions), dupes (several installed versions), peers (unmet peer dependencies), undeclared (imports of packages not declared) or vulnerable (installed versions with known vulnerabilities, from OSV.dev)"`
 }
 
 type upgradeInput struct {
@@ -98,7 +104,7 @@ type upgradeInput struct {
 // newMCPServer exposes the read-only commands as tools; features the
 // ecosystem lacks have no tool. The repository is fixed here: a tool call
 // cannot point deplens at another folder.
-func newMCPServer(root string, eco ecosystem.Ecosystem) *mcp.Server {
+func newMCPServer(root string, eco ecosystem.Ecosystem, vulnSource string) *mcp.Server {
 	s := mcp.NewServer(&mcp.Implementation{Name: "deplens", Version: Version}, nil)
 	readOnly := &mcp.ToolAnnotations{ReadOnlyHint: true}
 	info, caps := eco.Info(), eco.Capabilities("")
@@ -133,8 +139,13 @@ func newMCPServer(root string, eco ecosystem.Ecosystem) *mcp.Server {
 			switch in.Kind {
 			case "drift", "dupes", "peers", "undeclared":
 				return command(append(append([]string{in.Kind}, run...), "-json")...)
+			case "vulnerable", "vulns":
+				if !vuln.Supports(info.ID) {
+					return nil, nil, fmt.Errorf("vulnerabilities are not looked up for %s projects", info.Name)
+				}
+				return command(append(append([]string{"vulns"}, run...), "-json", "-vuln-source", vulnSource)...)
 			}
-			return nil, nil, fmt.Errorf("kind must be drift, dupes, peers or undeclared, not %q", in.Kind)
+			return nil, nil, fmt.Errorf("kind must be drift, dupes, peers, undeclared or vulnerable, not %q", in.Kind)
 		})
 	if caps.Explain {
 		compared := ""

@@ -17,6 +17,7 @@ import (
 	"github.com/fabenejr/deplens/internal/explain"
 	"github.com/fabenejr/deplens/internal/model"
 	"github.com/fabenejr/deplens/internal/refs"
+	"github.com/fabenejr/deplens/internal/vuln"
 )
 
 const explainUsage = `usage:
@@ -36,6 +37,8 @@ flags:
   -dry-run      print exactly what would be sent to the model, and stop
   -no-code      skip the source scan (every API change is listed)
   -json         machine-readable output
+  -vuln-source  osv (default), snyk, auto or off: add the known vulnerabilities
+                of the installed version, and whether the target fixes them
 
 environment:
   GITHUB_TOKEN  optional, raises GitHub's rate limit for release notes
@@ -61,6 +64,7 @@ func runExplain(args []string, stdout, stderr io.Writer) int {
 	dryRun := fs.Bool("dry-run", false, "print the model's input and stop")
 	noCode := fs.Bool("no-code", false, "skip the source scan")
 	asJSON := fs.Bool("json", false, "machine-readable output")
+	vulnSource := vulnSourceFlag(fs)
 	if code, ok := parseFlags(fs, args); !ok {
 		return code
 	}
@@ -117,6 +121,13 @@ func runExplain(args []string, stdout, stderr io.Writer) int {
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
+	if req.From != "" && vuln.Supports(eco.Info().ID) {
+		vsrc, ok := newVulnSource(ctx, *vulnSource, stderr)
+		if !ok {
+			return exitUsage
+		}
+		req.Vulns = vulnsOf(ctx, vsrc, eco.Info().ID, root, req, src.Versions.Compare, stderr)
+	}
 	e, err := explain.Gather(ctx, *src, req)
 	if err != nil {
 		fmt.Fprintf(stderr, "deplens: %v\n", err)
@@ -220,10 +231,30 @@ func printEvidence(w io.Writer, e *explain.Evidence, apiDiff bool) {
 	default:
 		fmt.Fprintf(w, "Your code imports: %s\n", strings.Join(e.Used, ", "))
 	}
+	printAdvisories(w, e)
 	if apiDiff {
 		printAPI(w, e)
 	}
 	printChangelog(w, e)
+}
+
+func printAdvisories(w io.Writer, e *explain.Evidence) {
+	if len(e.Advisories) == 0 {
+		return
+	}
+	fmt.Fprintln(w, "\nKnown vulnerabilities of "+e.From)
+	for _, a := range e.Advisories {
+		verdict := "unknown whether " + e.To + " fixes it"
+		switch {
+		case a.Known && a.FixedByUpgrade:
+			verdict = "fixed in " + e.To
+		case a.Known && a.Fixed != "":
+			verdict = "NOT fixed in " + e.To + "; first fixed in " + a.Fixed
+		case a.Known:
+			verdict = "NOT fixed in " + e.To + "; no fix known"
+		}
+		fmt.Fprintf(w, "  [%s] %s %s: %s (%s)\n", a.Ref, a.Severity, a.ID, a.Summary, verdict)
+	}
 }
 
 func printAPI(w io.Writer, e *explain.Evidence) {
@@ -298,4 +329,26 @@ func printReport(w io.Writer, r *explain.Report, chars int) {
 		}
 		fmt.Fprintf(w, "  - [%s] %s (%s)\n", it.Severity, it.Claim, cite)
 	}
+}
+
+// vulnsOf looks up the known vulnerabilities of the version being
+// upgraded. A failure only leaves them out, with a note on stderr.
+func vulnsOf(ctx context.Context, src vuln.Source, eco, root string, req explain.Request, compare func(a, b string) int, stderr io.Writer) []vuln.Advisory {
+	if src == nil {
+		return nil
+	}
+	rep, err := src.Check(ctx, vuln.Request{Root: root, Ecosystem: eco, Packages: []vuln.Package{{Name: req.Package, Version: req.From}}, Compare: compare})
+	switch {
+	case err != nil:
+		fmt.Fprintf(stderr, "deplens: vulnerabilities not checked: %v\n", err)
+		return nil
+	case rep.Unchecked > 0:
+		fmt.Fprintf(stderr, "deplens: vulnerabilities not checked: %s\n", rep.Error)
+		return nil
+	}
+	var out []vuln.Advisory
+	for _, f := range rep.Findings {
+		out = append(out, f.Advisories...)
+	}
+	return out
 }

@@ -1567,3 +1567,54 @@ summary {
     transition: none !important;
   }
 }
+
+/* Vulnerable packages (ADR-0027) */
+.vulnerable {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.vulnerable > li {
+  padding: 0.75rem 0;
+  border-top: 1px solid var(--rule);
+}
+.vuln-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.5rem;
+}
+.advisories {
+  margin: 0.4rem 0;
+  padding-left: 1.2rem;
+}
+.advisories li {
+  margin: 0.2rem 0;
+}
+.severity {
+  display: inline-block;
+  min-width: 4.5em;
+  padding: 0 0.35em;
+  border-radius: 3px;
+  font-size: 0.8em;
+  font-weight: 600;
+  text-align: center;
+  text-transform: uppercase;
+  color: #fff;
+  background: #6b7280;
+}
+.severity-critical {
+  background: #9f1239;
+}
+.severity-high {
+  background: #c2410c;
+}
+.severity-medium {
+  background: #a16207;
+}
+.severity-low {
+  background: #4d7c0f;
+}
+.vuln-note {
+  color: var(--bad);
+}

@@ -140,7 +140,9 @@ func (s *Server) explainPlan(w http.ResponseWriter, r *http.Request) {
 	_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(explainWriteTime))
 
 	cfg := s.plans.cfg.Explain
-	ev, err := explain.Gather(r.Context(), cfg.Sources, explain.Request{Package: t.Package, From: t.From, To: t.To, Used: usedBy(e.plan, t.Package)})
+	xreq := explain.Request{Package: t.Package, From: t.From, To: t.To, Used: usedBy(e.plan, t.Package)}
+	xreq.Vulns = s.vulnsOf(t.Package, t.From)
+	ev, err := explain.Gather(r.Context(), cfg.Sources, xreq)
 	if err != nil {
 		writeExplainError(w, err)
 		return
@@ -231,6 +233,13 @@ func evidenceView(e *explain.Evidence) Evidence {
 			Unsupported: e.API.Unsupported, Partial: e.API.Partial, AllSymbols: e.API.AllSymbols, Changes: []APIChange{},
 			Removed: e.API.Removed, Changed: e.API.Changed, Added: e.API.Added, Omitted: e.API.Omitted,
 		},
+	}
+	v.Advisories = []EvidenceAdvisory{}
+	for _, a := range e.Advisories {
+		v.Advisories = append(v.Advisories, EvidenceAdvisory{
+			Ref: a.Ref, ID: a.ID, Aliases: nonNil(a.Aliases), Severity: a.Severity, Summary: a.Summary, Fixed: a.Fixed,
+			FixedByUpgrade: a.FixedByUpgrade, Known: a.Known,
+		})
 	}
 	for _, x := range e.Excerpts {
 		v.Excerpts = append(v.Excerpts, Excerpt{ID: x.ID, Version: x.Version, Source: x.Source, Location: x.Location, Text: x.Text, Truncated: x.Truncated})

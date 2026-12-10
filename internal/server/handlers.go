@@ -125,6 +125,11 @@ func (s *Server) overview(w http.ResponseWriter, _ *http.Request) {
 	ov.Counts.Peers = len(st.idx.peers)
 	ov.Counts.Deprecated = len(st.idx.deprecated)
 	ov.Counts.Undeclared = len(st.idx.undeclared)
+	ov.Counts.Vulnerable, ov.Vulnerabilities.Status = s.vulnCount()
+	ov.Vulnerabilities.Source = "off"
+	if s.vulnCfg != nil {
+		ov.Vulnerabilities.Source = s.vulnCfg.Source.Name()
+	}
 	if st.refs != nil {
 		ov.CodeScanned = true
 		ov.Counts.SourceFiles = st.refs.Files
