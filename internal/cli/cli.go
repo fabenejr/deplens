@@ -13,7 +13,7 @@ import (
 
 // Version is the release being built. A release build may override it with
 // -ldflags "-X .../internal/cli.Version=...".
-var Version = "0.2.0"
+var Version = "0.3.0"
 
 const usageFormat = `deplens — see, explain and manage your project's dependencies
 
