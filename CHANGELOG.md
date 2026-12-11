@@ -4,6 +4,8 @@ All notable changes to deplens are listed here. The format follows [Keep a Chang
 
 ## Unreleased
 
+## 0.3.0 - 2026-12-10
+
 ### Added
 
 - `deplens ui -embed` lets the VS Code editor show the web UI in a panel; other pages still cannot frame it, and links that open a new tab are handed to the editor ([ADR-0026](docs/adr/0026-showing-the-ui-in-the-editor.md)).
@@ -12,6 +14,7 @@ All notable changes to deplens are listed here. The format follows [Keep a Chang
 
 ### Changed
 
+- `ui`, `vulns`, `explain` and `mcp` now look up the names and versions of installed packages, private ones included, in OSV.dev by default; `-vuln-source off` stops it.
 - Package managers, git and the Snyk CLI no longer receive the AI provider keys from the environment.
 
 ## 0.2.0 - 2026-12-08

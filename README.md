@@ -19,7 +19,7 @@ You declared a few dozen packages. Your lockfile installs a thousand. deplens re
 
 <p align="center"><strong>Why is react installed?</strong> Turn the graph, point at a name and follow its path.</p>
 
-> **Version 0.2.0, early stage.** [Download it](#install) or build it from source. See the [changelog](CHANGELOG.md) and the [roadmap](docs/roadmap.md).
+> **Version 0.3.0, early stage.** [Download it](#install) or build it from source. See the [changelog](CHANGELOG.md) and the [roadmap](docs/roadmap.md).
 
 **Contents:** [Features](#features) · [Ecosystems](#ecosystems) · [Install](#install) · [How to use it](#how-to-use-it) · [The web UI](#the-web-ui) · [Command line](#command-line) · [AI (optional)](#ai-optional) · [How it works](#how-it-works) · [Privacy](#what-leaves-your-machine)
 
