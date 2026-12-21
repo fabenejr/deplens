@@ -10,22 +10,22 @@
     "typecheck": "tsc -b"
   },
   "dependencies": {
-    "@dagrejs/dagre": "^3.1.4",
-    "@fontsource/bricolage-grotesque": "^5.3.1",
+    "@dagrejs/dagre": "^3.1.5",
+    "@fontsource/bricolage-grotesque": "^5.3.2",
     "@fontsource/ibm-plex-mono": "^5.3.2",
     "@fontsource/ibm-plex-sans": "^5.3.1",
-    "@xyflow/react": "^13.0.3",
+    "@xyflow/react": "^13.1.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "three": "0.187.0"
   },
   "devDependencies": {
-    "@types/node": "^26.6.11",
-    "@types/react": "^19.3.3",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@types/three": "0.187.0",
     "@vitejs/plugin-react": "^6.3.1",
-    "typescript": "^7.0.2",
-    "vite": "^8.4.1"
+    "typescript": "^7.1.2",
+    "vite": "^8.4.4"
   }
 }
